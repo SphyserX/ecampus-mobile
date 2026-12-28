@@ -12,7 +12,6 @@ import java.net.URL;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -68,13 +67,21 @@ final class Scodoc {
     private static final class Session {
         private final Map<String, Map<String, String>> jar = new HashMap<>();
 
-        private void store(URL u, List<String> setCookies) {
-            if (setCookies == null) return;
+        /**
+         * Cookies de la réponse, lus un par un dans l'ordre d'envoi : posé deux fois, un cookie garde sa dernière valeur.
+         */
+        private void store(URL u, HttpURLConnection conn) {
             Map<String, String> m = jar.computeIfAbsent(u.getAuthority(), k -> new HashMap<>());
-            for (String h : setCookies) {
-                String pair = h.split(";", 2)[0];
+            for (int i = 0; ; i++) {
+                String value = conn.getHeaderField(i);
+                if (value == null) return;
+                if (!"Set-Cookie".equalsIgnoreCase(conn.getHeaderFieldKey(i))) continue;
+                String pair = value.split(";", 2)[0];
                 int eq = pair.indexOf('=');
-                if (eq > 0) m.put(pair.substring(0, eq).trim(), pair.substring(eq + 1).trim());
+                if (eq <= 0) continue;
+                String name = pair.substring(0, eq).trim(), v = pair.substring(eq + 1).trim();
+                // Valeur vide ou « deleted » (PHP) : cookie supprimé par le serveur.
+                if (v.isEmpty() || "deleted".equals(v)) m.remove(name); else m.put(name, v);
             }
         }
 
@@ -113,7 +120,7 @@ final class Scodoc {
                 Resp r = new Resp();
                 r.status = conn.getResponseCode();
                 r.url = u;
-                store(u, conn.getHeaderFields().get("Set-Cookie"));
+                store(u, conn);
                 String loc = conn.getHeaderField("Location");
                 r.location = loc == null ? null : new URL(u, loc).toString();
                 try (InputStream in = r.status >= 400 ? conn.getErrorStream() : conn.getInputStream()) { r.body = read(in); }
@@ -133,11 +140,11 @@ final class Scodoc {
             }
         }
 
-        /** GET qui suit les redirections (8 au plus). */
+        /** GET qui suit les redirections (12 au plus). */
         Resp follow(String start) throws Failure {
             try {
                 URL u = new URL(start);
-                for (int hop = 0; hop < 9; hop++) {
+                for (int hop = 0; hop < 13; hop++) {
                     Resp r = request(u, null);
                     if (r.status >= 300 && r.status < 400 && r.location != null) { u = new URL(r.location); continue; }
                     return r;
@@ -147,7 +154,7 @@ final class Scodoc {
             } catch (Exception e) {
                 throw new Failure("network", e);
             }
-            throw new Failure("network", new IllegalStateException("redirections"));
+            throw new Failure("loop");
         }
     }
 
@@ -265,7 +272,7 @@ final class Scodoc {
 
     /**
      * Tous les semestres de l'étudiant : [{ id, semestre: { titre, dates… }, releve: notes seules }].
-     * Codes d'échec : nocreds, blocked, refused, host, cas, format, scodoc, network, dns, timeout, tls.
+     * Codes d'échec : nocreds, blocked, refused, host, cas, format, scodoc, loop, network, dns, timeout, tls.
      */
     static synchronized JSONArray fetch(Context c) throws Failure {
         if (Credentials.blocked(c)) throw new Failure("blocked");

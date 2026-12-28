@@ -11,9 +11,9 @@ export async function download(url) {
   let res;
   try { res = await rt.net.get(url, { timeoutMs: ICAL_TIMEOUT_MS }); } catch (e) {
     const why = { timeout: 'délai dépassé', site: 'adresse refusée (https seulement)', tls: 'certificat du site refusé (incomplet ou invalide)',
-      dns: 'adresse du serveur introuvable depuis ce téléphone (VPN ou DNS filtrant ?)' }[e.code];
+      dns: 'adresse du serveur introuvable depuis ce téléphone (DNS)' }[e.code];
     const detail = /^[A-Z][A-Za-z]{2,60}$/.test(e.detail ?? '') ? ` (${e.detail})` : '';
-    throw new Error(`iCal : ${why ?? 'serveur injoignable depuis ce téléphone (VPN ou réseau filtré ?)'}${detail}`);
+    throw Object.assign(new Error(`iCal : ${why ?? 'serveur injoignable depuis ce téléphone'}${detail}`), { code: e.code ?? 'network' });
   }
   rt.calls++;
   // 5xx : le serveur d'emploi du temps est en panne, le lien n'est pas en cause.
@@ -115,7 +115,14 @@ export async function syncTimetable() {
   const url = await icalUrl();
   if (!url) { await setMeta('ical_error', ''); return { skipped: true }; }
   try {
-    const events = parseIcs(await download(url));
+    let text;
+    try { text = await download(url); } catch (e) {
+      // Coupure passagère (réseau pas encore prêt à l'ouverture de l'appli) : un second essai.
+      if (!['network', 'dns', 'timeout'].includes(e.code)) throw e;
+      await new Promise((r) => setTimeout(r, Number(rt.env.ICAL_RETRY_MS ?? 4000)));
+      text = await download(url);
+    }
+    const events = parseIcs(text);
     if (!events.length) throw new Error('iCal vide : emploi du temps conservé');
     await rt.db.tx(async (t) => {
       await t.exec('DELETE FROM timetable');

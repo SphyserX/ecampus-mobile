@@ -14,10 +14,11 @@ const MESSAGES = {
   refused: 'Mot de passe refusé : reconnecte-toi pour le mettre à jour.',
   host: 'Le site des bulletins renvoie vers une page de connexion inconnue de l’appli : mot de passe non envoyé. Une mise à jour de l’appli est nécessaire.',
   cas: 'Connexion au site des bulletins refusée, réessaie plus tard.',
+  loop: 'Le site des bulletins ne garde pas la connexion (il redemande sans fin de se connecter).',
   format: 'Réponse inattendue du site des bulletins.',
   scodoc: 'Le site des bulletins signale une erreur.',
-  network: 'Site des bulletins injoignable depuis ce téléphone (VPN ou réseau qui filtre les sites de l’UVSQ ?).',
-  dns: 'Adresse du site des bulletins introuvable depuis ce téléphone (VPN, DNS filtrant ou réseau sans Internet ?).',
+  network: 'Site des bulletins injoignable depuis ce téléphone.',
+  dns: 'Adresse du site des bulletins introuvable depuis ce téléphone (DNS).',
   timeout: 'Site des bulletins trop lent, réessaie plus tard.',
   tls: 'Certificat du site des bulletins refusé.',
 };

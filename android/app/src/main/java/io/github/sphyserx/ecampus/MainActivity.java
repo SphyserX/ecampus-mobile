@@ -18,6 +18,10 @@ public class MainActivity extends BridgeActivity {
         Leftovers.INSTANCE.sweep(getApplicationContext());
         registerPlugin(EcampusPlugin.class);
         super.onCreate(savedInstanceState);
+        // Capacitor branche les cookies de la WebView sur toutes les requêtes HttpURLConnection de l'appli, même plugin
+        // désactivé. Ajoutés à ceux de Scodoc, ils envoient PHPSESSID en double et la connexion au bulletin tourne en rond.
+        // Aucun appel natif n'a besoin de ces cookies.
+        java.net.CookieHandler.setDefault(null);
         EdgeToEdge.enable(this);
         // APK de test seulement : inspection de la WebView par adb (diagnostic, captures d'écran).
         if (BuildConfig.DEBUG) WebView.setWebContentsDebuggingEnabled(true);

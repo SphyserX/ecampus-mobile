@@ -274,7 +274,7 @@ const CASES = {
     let l = await loginPage();
     await l.js('[...document.links].find(a=>/Versailles/.test(a.textContent)).click()'); l.close(); await sleep(3000);
     l = await loginPage();
-    await l.js('(()=>{const f=document.forms[0]; f.username.value="etudiant"; f.password.value="mot-de-passe-fictif"; f.querySelector("button").click()})()'); l.close();
+    await l.js('(()=>{const f=document.forms[0]; f.username.value="etudiant"; f.password.value="mot-de-passe-fictif"; f.dispatchEvent(new Event("input")); f.querySelector("button").click()})()'); l.close();
     await sleep(8000);
     const res = await p.js('window.__login');
     check(`connexion acceptée (${JSON.stringify(res)})`, res?.ok === true, JSON.stringify(res));
@@ -1245,6 +1245,69 @@ const CASES = {
     p.close();
     await backKey();
     check('Retour depuis « À rendre » : l\'appli se ferme', !/ecampus.*MainActivity/.test(topActivity()), topActivity().trim());
+  },
+  // Vrai eCampus et vrai ScoDoc (APK « reeltest », E2E_PKG=io.github.sphyserx.ecampus.reel) : connexion UVSQ avec
+  // « Garder mes identifiants », puis synchro. E2E_CREDS : fichier hors dépôt, identifiant, mot de passe et (facultatif) lien
+  // d'emploi du temps, un par ligne.
+  // Les valeurs ne sont jamais affichées : seuls des états, des hôtes et des nombres sortent.
+  async reel() {
+    console.log('== Vrai eCampus : connexion UVSQ, emploi du temps et bulletin');
+    const [user, pass, ical] = readFileSync(process.env.E2E_CREDS, 'utf8').split('\n').map((x) => x.replace(/\r$/, ''));
+    let p = await launch(6000);
+    const dialog = 'document.querySelector("dialog[aria-label=\\"Connexion à eCampus\\"][open]")';
+    if (!(await p.until(dialog, 8000))) { await openSettings(p); await sleep(800); await p.tap(button('/^Se connecter$/')); }
+    check('feuille de connexion ouverte', await p.until(dialog, 8000), 'fermée');
+    await sleep(1500);
+    await p.tap(`${dialog}?.querySelector("button[aria-label=\\"Garder mes identifiants\\"]")`);
+    const top = topActivity;
+    let opened = false;
+    for (let i = 0; i < 3 && !opened; i++) { await p.tap(button('/^Ouvrir la page de connexion$/')); for (let k = 0; k < 10 && !opened; k++) { await sleep(500); opened = /LoginActivity/.test(top()); } }
+    check('page de connexion ouverte', opened, 'non');
+    const where = (l) => l.js('location.host + location.pathname');
+    let l = await devtools((u) => !u.startsWith('https://localhost'), 20);
+    await l.until('document.readyState==="complete" && [...document.links].some(a=>/Versailles/.test(a.textContent))', 20000);
+    check('choix de l\'établissement : UVSQ touché', await l.tap('[...document.links].find(a=>/Versailles/.test(a.textContent))'), await where(l));
+    l.close(); await sleep(4000);
+    l = await devtools((u) => !u.startsWith('https://localhost') && !u.startsWith('https://ecampus.paris-saclay.fr'), 20);
+    const form = await l.until('document.readyState==="complete" && document.querySelector("input[type=password]")', 20000);
+    console.log(`       page de connexion : ${await where(l)}`);
+    check('formulaire de connexion UVSQ affiché', form, 'absent');
+    const typed = [await l.type('document.querySelector("input[name=username], input#username, input[type=text]")', user),
+      await l.type('document.querySelector("input[type=password]")', pass)];
+    check('identifiant et mot de passe saisis', typed.every(Boolean), 'saisie impossible');
+    await l.tap('document.querySelector("form input[type=password]").form.querySelector("[type=submit], button")');
+    l.close();
+    let o = null;
+    for (let i = 0; i < 60; i++) {
+      await sleep(2000);
+      if (/LoginActivity/.test(top()) && i % 5 === 4) {
+        // Page intermédiaire (consentement) : on dit où l'on est, sans rien lire d'autre.
+        try {
+          const x = await devtools((u) => !u.startsWith('https://localhost'), 2);
+          // Consentement de l'établissement : accepté sans mémoriser le choix.
+          const ok = await x.js('(()=>{const b=document.querySelector("[name=_eventId_proceed]"),o=document.querySelector("[value=_shib_idp_doNotRememberConsent]"); if(!b||!o) return false; o.checked=true; b.click(); return true})()');
+          console.log(ok ? '       consentement accepté sans mémoriser' : `       encore sur : ${await where(x)}`); x.close();
+        } catch { /* page fermée */ }
+      }
+      o = await p.js('fetch("/api/overview").then(r=>r.json()).then(o=>({tok:o.setup.tokenSet,creds:!!o.setup.creds.stored,run:o.sync.running,err:o.sync.error,n:o.assignments.length,ical:o.setup.ical,icalErr:o.setup.icalError}))').catch(() => null);
+      if (o?.tok && !o.run && o.n > 0) break;
+    }
+    check(`connecté, identifiants gardés, synchro faite (${o?.n} devoirs)`, o?.tok && o.creds && !o.err, JSON.stringify({ ...o, n: undefined }));
+    const g = await p.js('fetch("/api/grades").then(r=>r.json()).then(g=>({configured:g.status.configured,error:g.status.error,semestres:g.semesters.length,ressources:g.bulletin?.modules.length ?? 0,ues:g.bulletin?.ues.length ?? 0}))');
+    check(`bulletin ScoDoc lu (${g.semestres} semestre(s), ${g.ues} compétences, ${g.ressources} ressources et SAÉ)`, !g.error && g.semestres > 0, g.error);
+    if (ical) {
+      // Lien enregistré, puis appli fermée et rouverte : la synchro de l'ouverture relit l'emploi du temps.
+      const put = await p.js(`fetch("/api/settings/ical",{method:"PUT",body:JSON.stringify({url:${JSON.stringify(ical)}})}).then(r=>r.json()).then(j=>j.ok?"ok":j.error)`);
+      check('lien d\'emploi du temps accepté', put === 'ok', put);
+      p.close();
+      p = await launch(6000);
+      const s2 = await settled(p, 180000);
+      const ic = await p.js('fetch("/api/overview").then(r=>r.json()).then(o=>({err:o.setup.icalError,n:o.setup.icalEvents}))');
+      check(`emploi du temps relu à l'ouverture (${ic.n} séances)`, !ic.err && !s2.error, ic.err ?? s2.error);
+      const g2 = await p.js('fetch("/api/grades").then(r=>r.json()).then(g=>g.status.error)');
+      check('bulletin relu à l\'ouverture', !g2, g2);
+    }
+    p.close();
   },
   async expire() {
     console.log('== Token expiré');

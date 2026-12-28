@@ -172,7 +172,9 @@ export function mockMoodle({ courses = 6, assignmentsPerCourse = 3, token = MOCK
     if (url.pathname === '/auth/saml2/login.php') return go(`/cas/login?service=${encodeURIComponent(`${origin}/saml/bridge`)}`);
     if (url.pathname === '/cas/login') {
       const form = (msg = '') => page(`${msg}<form method="post" id="fm1" action="login"><input name="username"><input type="password" name="password">
-        <input type="hidden" name="execution" value="e1s1"><input type="hidden" name="_eventId" value="submit"><input type="hidden" name="geolocation" value=""><button type="submit">Se connecter</button></form>`);
+        <input type="hidden" name="execution" value="e1s1"><input type="hidden" name="_eventId" value="submit"><input type="hidden" name="geolocation" value=""><button type="submit">Se connecter</button></form>
+        <script>{ const f = document.getElementById('fm1'), b = f.querySelector('button'); b.disabled = true; // comme le CAS de l'UVSQ
+          f.addEventListener('input', () => { b.disabled = !(f.username.value && f.password.value); }); }</script>`);
       if (request.method !== 'POST') return form();
       const f = new URLSearchParams(await request.text());
       if (f.get('password') === 'maintenance') return page('<h1>Maintenance</h1><p>Requête invalid pour le moment, réessayez plus tard.</p>', 503);
@@ -212,10 +214,14 @@ export function mockMoodle({ courses = 6, assignmentsPerCourse = 3, token = MOCK
       return f.get('SAMLResponse') === SAML ? go(`${origin}/admin/tool/mobile/launch.php?service=moodle_mobile_app`, 302, { 'set-cookie': 'mock_session=1; Path=/' }) : page('refusé', 403);
     }
     // ---- Faux site de bulletins (ScoDoc) derrière le même CAS ----
-    const scLogged = /(?:^|;\s*)scodoc_session=1/.test(request.headers.get('cookie') ?? '');
+    // Comme le vrai : PHPSESSID posé dès la première page, changé après le ticket, puis doAuth.php rappelé sans ticket. Un
+    // PHPSESSID envoyé en double (cookies de la WebView ajoutés aux requêtes natives) n'ouvre pas la session.
+    const scLogged = (request.headers.get('cookie') ?? '').match(/PHPSESSID=[^;,\s]*/g)?.join() === 'PHPSESSID=ouverte';
     if (url.pathname === '/scodoc/services/doAuth.php') {
-      if (url.searchParams.get('ticket')) return new Response('ok', { headers: { 'set-cookie': 'scodoc_session=1; Path=/' } });
-      return scLogged ? new Response('ok') : go(`${origin}/cas/login?service=${encodeURIComponent(`${origin}/scodoc/services/doAuth.php`)}`);
+      if (url.searchParams.get('ticket')) {
+        return go(`${origin}/scodoc/services/doAuth.php`, 302, { 'set-cookie': 'PHPSESSID=ouverte; Path=/' });
+      }
+      return scLogged ? new Response('ok') : go(`${origin}/cas/login?service=${encodeURIComponent(`${origin}/scodoc/services/doAuth.php`)}`, 302, { 'set-cookie': 'PHPSESSID=provisoire; Path=/' });
     }
     if (url.pathname === '/scodoc/services/data.php') {
       if (!scLogged) return Response.json({ redirect: 'login' });
@@ -350,7 +356,8 @@ if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).
     const slow = req.url.startsWith('/webservice/upload.php') ? m.state.upKbps : 0;
     for await (const c of req) { chunks.push(c); if (slow) await new Promise((r) => setTimeout(r, (c.length / 1024 / slow) * 1000)); }
     const r = await m.handle(new Request(`http://${req.headers.host}${req.url}`, { method: req.method, headers: req.headers, body: ['GET', 'HEAD'].includes(req.method) ? undefined : Buffer.concat(chunks) }));
-    res.writeHead(r.status, Object.fromEntries(r.headers));
+    const cookies = r.headers.getSetCookie();
+    res.writeHead(r.status, { ...Object.fromEntries(r.headers), ...(cookies.length ? { 'set-cookie': cookies } : {}) });
     // Réponse transmise en flux (gros fichier lent) ; un client qui coupe en cours de route ne fait pas tomber le serveur.
     if (!r.body) { res.end(); return; }
     await pipeline(Readable.fromWeb(r.body), res).catch(() => {});

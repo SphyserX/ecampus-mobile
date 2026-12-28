@@ -23,8 +23,8 @@ import org.json.JSONObject;
  * moodlemobile://token=… rendu au JS, qui en vérifie la signature comme pour une connexion normale.
  *
  * Le mot de passe n'est posé que dans une page de l'hôte où il a été tapé, et une seule fois : si le formulaire revient,
- * c'est un refus, les identifiants sont bloqués (pas de verrouillage du compte à force d'essais). Toute page inattendue
- * (consentement, maintenance) arrête l'essai au délai : l'utilisateur se reconnecte alors lui-même.
+ * c'est un refus, les identifiants sont bloqués (pas de verrouillage du compte à force d'essais). La page de consentement
+ * est validée comme à la connexion. Toute autre page inattendue (maintenance) arrête l'essai au délai : l'utilisateur se reconnecte alors lui-même.
  * Codes d'échec : nocreds, blocked, refused, host, idp, timeout, crash.
  */
 final class Renewer {
@@ -44,6 +44,7 @@ final class Renewer {
     private boolean finished = false;
     private boolean submitted = false;
     private boolean idpUsed = false;
+    private boolean consented = false;
 
     private Renewer(Activity activity, Credentials.Creds creds, String idp, Done done) {
         this.activity = activity;
@@ -117,6 +118,15 @@ final class Renewer {
             web.loadUrl(idp);
             return;
         }
+        // Page de consentement de l'établissement (Shibboleth), montrée à chaque connexion : l'utilisateur l'a acceptée en se
+        // connectant lui-même. Validée une seule fois, après l'envoi du mot de passe, sans mémoriser le choix.
+        boolean safe = "https".equals(u.getScheme()) || BuildConfig.DEBUG;
+        if (submitted && !consented && safe) {
+            web.evaluateJavascript("(function(){var ok=document.querySelector('[name=_eventId_proceed]');"
+                + "if(!ok||!document.querySelector('[name=_shib_idp_consentIds],[name=_shib_idp_consentOptions]'))return false;"
+                + "var o=document.querySelector('[name=_shib_idp_consentOptions][value=_shib_idp_doNotRememberConsent]');"
+                + "if(o)o.checked=true;ok.click();return true;})()", done -> { if ("true".equals(done)) consented = true; });
+        }
         // Formulaire avec mot de passe : rempli seulement sur l'hôte où les identifiants ont été tapés.
         web.evaluateJavascript("!!document.querySelector('form input[type=password]')", has -> {
             if (finished || !"true".equals(has)) return;
@@ -124,9 +134,11 @@ final class Renewer {
             if (!secure || !creds.host.equals(u.getAuthority())) { finish(null, "host"); return; }
             if (submitted) { Credentials.block(activity); finish(null, "refused"); return; }
             submitted = true;
-            web.evaluateJavascript("(function(u,p){var pw=document.querySelector('form input[type=password]'),f=pw.form;"
+            // Évènement « input » après chaque valeur : le CAS de l'UVSQ laisse son bouton désactivé tant qu'il n'en reçoit pas.
+            web.evaluateJavascript("(function(u,p){function set(e,v){e.value=v;e.dispatchEvent(new Event('input',{bubbles:true}));}"
+                + "var pw=document.querySelector('form input[type=password]'),f=pw.form;"
                 + "var us=f.querySelector('input[name=username],input[autocomplete=username],input[type=email],input[type=text]');"
-                + "if(us)us.value=u;pw.value=p;var b=f.querySelector('[type=submit]');if(b)b.click();else f.submit();})("
+                + "if(us)set(us,u);set(pw,p);var b=f.querySelector('[type=submit]');if(b)b.click();else f.submit();})("
                 + JSONObject.quote(creds.user) + "," + JSONObject.quote(creds.password) + ")", null);
         });
     }

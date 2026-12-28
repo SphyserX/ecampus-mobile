@@ -2,10 +2,11 @@
 # Construit un APK. bash tools/build-apk.sh test   -> APK de test (faux eCampus 10.0.2.2:8788, non minifié, WebView inspectable)
 #                    bash tools/build-apk.sh moodle -> APK de test vers le Moodle de test du homelab (10.0.2.2:8789, paquet .moodle)
 #                    bash tools/build-apk.sh reel   -> APK réel (eCampus de Paris-Saclay), release minifiée
+#                    bash tools/build-apk.sh reeltest -> vrai eCampus et vrai ScoDoc, mais APK de debug inspectable (paquet .reel)
 # Les deux sont signés avec la même clé (~/.android-keys/ecampus-mobile). Rend le chemin de l'APK.
 # ECAMPUS_VERSION_CODE=N : versionCode forcé (essai de mise à jour sur émulateur avec un APK « plus récent »).
 set -euo pipefail
-kind=${1:?test, moodle ou reel}
+kind=${1:?test, moodle, reel ou reeltest}
 start=$(date +%s)
 DIR="$(cd "$(dirname "$0")" && pwd)"
 source "$DIR/env.sh"
@@ -19,6 +20,11 @@ if [ "$kind" = test ] || [ "$kind" = moodle ]; then
   VITE_ECAMPUS_URL=$site VITE_ALLOW_HTTP_ICAL=1 npx vite build --logLevel error --minify false --sourcemap inline >/dev/null
   npx cap sync android >/dev/null
   (cd android && bash gradlew -q -PecampusTestSite=$site ${ECAMPUS_VERSION_CODE:+-PecampusVersionCode=$ECAMPUS_VERSION_CODE} assembleDebug 2>&1 | grep -vE "^w: |warning:|unchecked or unsafe|Recompile with" >&2 || true)
+  out=android/app/build/outputs/apk/debug/app-debug.apk
+elif [ "$kind" = reeltest ]; then
+  VITE_ECAMPUS_URL=https://ecampus.paris-saclay.fr npx vite build --logLevel error --minify false --sourcemap inline >/dev/null
+  npx cap sync android >/dev/null
+  (cd android && bash gradlew -q -PecampusReel=1 assembleDebug 2>&1 | grep -vE "^w: |warning:|unchecked or unsafe|Recompile with" >&2 || true)
   out=android/app/build/outputs/apk/debug/app-debug.apk
 else
   VITE_ECAMPUS_URL=https://ecampus.paris-saclay.fr npx vite build --logLevel error >/dev/null

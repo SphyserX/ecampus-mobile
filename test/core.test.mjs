@@ -11,7 +11,7 @@ import { extractToken, checkSignature } from '../core/token.mjs';
 import { md5 } from '../core/md5.mjs';
 import { planReminders, refreshReminders, notifId } from '../core/reminders.mjs';
 import { cleanHtml } from '../core/html.mjs';
-import { parseIcs, matchCourse, examKind } from '../core/ical.mjs';
+import { parseIcs, matchCourse, examKind, syncTimetable } from '../core/ical.mjs';
 import { markdown } from '../app/src/lib/markdown.js';
 import { typeAllowed } from '../core/moodlefile.mjs';
 import { mkdtemp, readFile, rm, mkdir, writeFile } from 'node:fs/promises';
@@ -721,6 +721,21 @@ test('notes : la panne réseau affiche le nom de l\'exception, jamais un texte q
   await send('/api/grades/sync');
   assert.doesNotMatch((await get('/api/grades')).status.error, /ticket|https/);
   rt.net.scodoc = real;
+});
+
+test('emploi du temps : une coupure passagère est réessayée, une panne durable signalée', async () => {
+  rt.env.ICAL_RETRY_MS = 0;
+  await setMeta('ical_url', `${SITE}/cal/ical/G1-FICTIF/schedule.ics`);
+  const real = rt.net.get;
+  let calls = 0;
+  rt.net.get = async (...a) => { if (!calls++) throw Object.assign(new Error('x'), { code: 'network' }); return real(...a); };
+  assert.ok((await syncTimetable()).events > 0);
+  assert.equal(calls, 2);
+  assert.equal(await getMeta('ical_error'), '');
+  rt.net.get = async () => { throw Object.assign(new Error('x'), { code: 'network', detail: 'ConnectException' }); };
+  await assert.rejects(syncTimetable());
+  assert.match(await getMeta('ical_error'), /ConnectException/);
+  rt.net.get = real;
 });
 
 test('migration 5 : table du bulletin recréée, données gardées', async () => {

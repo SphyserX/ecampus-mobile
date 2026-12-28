@@ -27,8 +27,8 @@ async function scodocFetch(fetchImpl, base, creds) {
   const req = async (url, init = {}) => {
     const u = new URL(url);
     const res = await fetchImpl(u.href, { ...init, redirect: 'manual', headers: { ...(init.headers ?? {}), cookie: jar.get(u.host) ?? '' } });
-    const set = res.headers.get('set-cookie');
-    if (set) jar.set(u.host, set.split(';')[0]);
+    // Un même cookie posé deux fois : le dernier l'emporte (site des bulletins).
+    for (const c of res.headers.getSetCookie()) jar.set(u.host, c.split(';')[0]);
     return res;
   };
   const follow = async (url) => {

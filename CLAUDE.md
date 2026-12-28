@@ -22,9 +22,9 @@ avec un vrai mode hors ligne. Interface en français. Dépôt destiné à deveni
   clé Keystore distincte du token). Le mot de passe ne passe jamais par le JS. Il sert à `Scodoc.java` (CAS puis
   `data.php`, état civil retiré, utilisé aussi par `SyncWorker` via `Grades.kt`, alerte « Nouvelle note ») et à
   `Renewer.java` (reconnexion automatique dans une WebView invisible quand eCampus refuse le token, une fois par synchro,
-  pas avant 30 min après un échec). Envoyé seulement à l'hôte où il a été tapé (ou, pour ScoDoc, un hôte du même domaine,
-  retenu ensuite) ; un refus bloque tout envoi jusqu'à une nouvelle connexion. Onglet Notes affiché seulement si les
-  identifiants sont gardés ; « Oublier » (Réglages, Compte) et la déconnexion les effacent avec le bulletin.
+  pas avant 30 min après un échec). Envoyé seulement à l'hôte où il a été tapé ou, pour ScoDoc, au CAS fixé à la
+  construction (`SCODOC_CAS`, `cas2.uvsq.fr`) ; un refus bloque tout envoi jusqu'à une nouvelle connexion. Onglet Notes toujours affiché (activation ou erreur
+  lisible) ; « Oublier » (Réglages, Compte) et la déconnexion les effacent avec le bulletin.
   Site des bulletins : `buildConfigField SCODOC_URL` (IUT de Vélizy en réel, faux ScoDoc `/scodoc` en test). Notes réservées
   à l'IUT de Vélizy pour l'instant ; la passerelle Scodoc_Notes sert aussi Orsay, Mantes, Cachan, Évry et Sceaux (README
   du projet SebL68/Scodoc_Notes), dont les adresses de bulletins restent à vérifier avant d'ajouter un choix de l'IUT.
@@ -55,6 +55,9 @@ avec un vrai mode hors ligne. Interface en français. Dépôt destiné à deveni
 
 - APK : `bash tools/build-apk.sh test` (faux eCampus 10.0.2.2:8788, WebView inspectable) ou `bash tools/build-apk.sh reel`.
   Version : `versionCode`/`versionName` dans `android/app/build.gradle`, `VERSION` dans `core/api.mjs`, `package.json`.
+- Essai sur le vrai eCampus et le vrai ScoDoc : `bash tools/build-apk.sh reeltest` (APK inspectable, paquet `.reel`), puis
+  `E2E_PKG=io.github.sphyserx.ecampus.reel E2E_CREDS=<fichier hors dépôt> node tools/e2e-emulator.mjs reel`. Avec l'accord du
+  propriétaire seulement ; ensuite, effacer le fichier et désinstaller `.reel`. Jamais de dépôt.
 - Tests sur émulateur : `node tools/e2e-emulator.mjs [cas…]` (connexion, audit, arriereplan, depot, rappels, fichiers, ecrans,
   avion, expire, lent, tue ; « redemarrage » seul). Le faux eCampus se (re)lance par `bash tools/mock.sh`
   (après `bash tools/sync-work.sh`) : trouvé par son port, vérifié neuf ; à refaire après toute modification de `mock/mock-moodle.mjs`. Inspection de la WebView : `bash tools/webview.sh` puis `node tools/cdp.mjs`.
@@ -83,6 +86,9 @@ avec un vrai mode hors ligne. Interface en français. Dépôt destiné à deveni
   local-notifications ne sert qu'aux autorisations. Un rappel porte `assignId` (et `pending` pour un dépôt non envoyé).
 - Synchro appli fermée : `SyncWorker.kt` écrit dans la même base que le JS (même schéma) ; toute migration du schéma doit
   rester compatible avec ses requêtes.
+- Capacitor branche les cookies de la WebView sur tous les `HttpURLConnection` (`CookieHandler`), même plugin désactivé :
+  `MainActivity` le retire, sinon ScoDoc reçoit `PHPSESSID` en double et la connexion tourne en rond.
+- CAS de l'UVSQ : bouton désactivé tant qu'aucun évènement `input` n'est reçu ; page de consentement à chaque connexion.
 - Android 17 : joindre une adresse privée (faux eCampus) demande `ACCESS_LOCAL_NETWORK` (APK de test seulement).
 - Les tests du cœur ne remplacent pas un essai sur un vrai Android : la WebView, le Keystore et le HTTP natif ne tournent
   que sur l'appareil ou l'émulateur.

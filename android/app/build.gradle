@@ -17,6 +17,8 @@ if (keyFile.exists()) keyFile.withInputStream { keyProps.load(it) }
 def FAUX_ECAMPUS = 'http://10.0.2.2:8788'
 def testSite = (project.findProperty('ecampusTestSite') ?: FAUX_ECAMPUS).toString()
 if (!(testSite ==~ /http:\/\/10\.0\.2\.2:\d{1,5}/)) throw new GradleException("ecampusTestSite refusé : ${testSite}")
+// -PecampusReel=1 : APK de debug (WebView inspectable) branché sur le vrai eCampus et le vrai ScoDoc, paquet .reel.
+def reelDebug = project.findProperty('ecampusReel') == '1'
 
 android {
     namespace = "io.github.sphyserx.ecampus"
@@ -48,15 +50,15 @@ android {
         debug {
             // APK de test, installable à côté de l'appli réelle : faux eCampus (.test) par défaut, ou Moodle de test du
             // homelab avec -PecampusTestSite=http://10.0.2.2:8789 (.moodle, installable à côté du premier).
-            applicationIdSuffix testSite == FAUX_ECAMPUS ? ".test" : ".moodle"
+            applicationIdSuffix reelDebug ? ".reel" : testSite == FAUX_ECAMPUS ? ".test" : ".moodle"
             // Seul site auquel le jeton peut être lié, et où la connexion peut commencer (contrôlé par le code natif).
-            buildConfigField "String", "ECAMPUS_URL", "\"${testSite}\""
+            buildConfigField "String", "ECAMPUS_URL", reelDebug ? '"https://ecampus.paris-saclay.fr"' : "\"${testSite}\""
             // Manifeste update.json et APK de mise à jour (faux eCampus en test, releases GitHub en réel).
             buildConfigField "String", "UPDATE_BASE", '"http://10.0.2.2:8788/__update/"'
             // Site des bulletins ScoDoc : faux ScoDoc du faux eCampus en test.
-            buildConfigField "String", "SCODOC_URL", "\"${testSite}/scodoc\""
+            buildConfigField "String", "SCODOC_URL", reelDebug ? '"https://bulletins.iut-velizy.uvsq.fr"' : "\"${testSite}/scodoc\""
             // Seul hôte (avec celui où le mot de passe a été tapé) où il peut partir pour le bulletin : le CAS du faux eCampus.
-            buildConfigField "String", "SCODOC_CAS", "\"${new URI(testSite).authority}\""
+            buildConfigField "String", "SCODOC_CAS", reelDebug ? '"cas2.uvsq.fr"' : "\"${new URI(testSite).authority}\""
             signingConfig signingConfigs.ecampus
         }
         release {
