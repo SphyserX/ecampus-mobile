@@ -695,6 +695,22 @@ test('audit : le Markdown des notes perso (fichier importé compris) ne produit 
 // ---- Notes ScoDoc et identifiants gardés ----
 const send = (path, payload, method = 'POST') => api.fetch(new Request(`http://app${path}`, { method, headers: { 'content-type': 'application/json' }, body: payload == null ? undefined : JSON.stringify(payload) }));
 
+test('agenda : une échéance passée dont le devoir est inconnu (cours terminé, autre activité) n\'est pas en retard', async () => {
+  await send('/api/token/login', {});
+  await startSync('test');
+  const past = Math.floor(Date.now() / 1000) - 86400 * 10;
+  await rt.db.run('INSERT INTO calendar_events(id, name, timestart, course_id, kind, module, url) VALUES(?,?,?,?,?,?,?)',
+    990001, 'A la fin du TP doit être rendu', past, 999, 'due', 'assign', `${SITE}/mod/assign/view.php?id=777001`);
+  await rt.db.run('INSERT INTO calendar_events(id, name, timestart, course_id, kind, module, url) VALUES(?,?,?,?,?,?,?)',
+    990002, 'Test fermé', past, 999, 'due', 'quiz', `${SITE}/mod/quiz/view.php?id=777002`);
+  const cal = await get('/api/calendar');
+  for (const id of [990001, 990002]) {
+    const e = cal.find((x) => x.id === id);
+    assert.ok(e, `échéance ${id} affichée`);
+    assert.equal(e.overdue, false, `échéance ${id} pas en retard`);
+  }
+});
+
 test('migration 5 : table du bulletin recréée, données gardées', async () => {
   const db = createDb(nodeDriver());
   for (const q of SCHEMA) await db.exec(q);

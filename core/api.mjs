@@ -210,13 +210,16 @@ export function createApi() {
     const now = nowSec();
     const label = await courseLabels();
     const mine = await myAssignmentsByCmid();
-    const tasks = rows.filter((e) => isMine(e.name, g)).map((e) => {
+    // Devoirs connus mais classés hors de mes groupes : leurs échéances ne sont pas les miennes.
+    const others = new Set((await rt.db.all('SELECT cmid FROM assignments WHERE mine = 0')).map((r) => r.cmid));
+    const tasks = rows.filter((e) => isMine(e.name, g) && !(e.module === 'assign' && others.has(cmidOf(e.url)))).map((e) => {
       const a = e.module === 'assign' ? mine.get(cmidOf(e.url)) : null;
       const assignmentId = a?.id ?? null;
-      // « En retard » = échéance passée ET devoir pas rendu, d'après l'état réel du dépôt (pas le drapeau de Moodle).
+      // « En retard » = échéance passée d'un de mes devoirs, pas rendu d'après l'état réel du dépôt (pas le drapeau de
+      // Moodle). Une échéance dont l'appli ne connaît pas le devoir (autre activité, cours terminé) n'est jamais en retard.
       const done = a?.status === 'submitted';
       return {
-        id: e.id, start: e.timestart, kind: e.kind, overdue: e.kind === 'due' && !done && e.timestart < now, done, module: e.module,
+        id: e.id, start: e.timestart, kind: e.kind, overdue: e.kind === 'due' && !!a && !done && e.timestart < now, done, module: e.module,
         name: e.kind === 'due' ? e.name.replace(/ doit être rendu$/, '') : e.name,
         courseId: e.course_id, course: label(e.course_id, e.fullname), url: webUrl(e.url), assignmentId, state: stateOfRow(a, now).state,
       };

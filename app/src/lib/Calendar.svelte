@@ -101,7 +101,7 @@
   {#if overdue.length}
     <h2 class="grp late plain">En retard <span class="n">{overdue.length}</span></h2>
     <div class="group">{#each overdue as e (e.id)}
-      <a class="evrow" href={target(e).href} use:link target={target(e).newTab ? '_blank' : undefined} rel="noopener"><div class="grow"><b>{e.name}</b><p>{e.course} · {dayLabel(e.start, app.now)} {time(e.start)}</p></div><StateChip state={e.state} /></a>
+      <a class="evrow" href={target(e).href} use:link target={target(e).newTab ? '_blank' : undefined} rel="noopener"><div class="grow"><b>{e.name}</b><p>{[e.course, `${dayLabel(e.start, app.now)} ${time(e.start)}`].filter(Boolean).join(' · ')}</p></div><StateChip state={e.state} /></a>
     {/each}</div>
   {/if}
 
