@@ -221,8 +221,19 @@ export function mockMoodle({ courses = 6, assignmentsPerCourse = 3, token = MOCK
       if (!scLogged) return Response.json({ redirect: 'login' });
       const q = url.searchParams.get('q');
       if (q === 'semestresEtudiant') return Response.json([{ formsemestre_id: 101, titre_num: 'Semestre 1 (fictif)', date_debut: '2026-09-01' }]);
-      return Response.json({ 'relevé': { etudiant: { nom: 'FICTIF-NOM', code_ine: 'INE-FICTIF', date_naissance: '01/01/2000' }, publie: true, semestre: { numero: 1, annee_universitaire: '2026-2027', notes: { value: '13.50' }, etudiant_ine: 'INE-FICTIF' }, ues: {}, ressources: { R101: { titre: 'Cours fictif 1', moyenne: {}, evaluations: [{ id: 1, description: 'Contrôle', coef: '1', note: { value: '14.00' } },
-        ...(state.extraGrade ? [{ id: 2, description: 'Partiel fictif', coef: '2', note: { value: '9.00' } }] : [])] } }, saes: {} } });
+      return Response.json({ 'relevé': { etudiant: { nom: 'FICTIF-NOM', code_ine: 'INE-FICTIF', date_naissance: '01/01/2000' }, publie: true, semestre: { numero: 1, annee_universitaire: '2026-2027', notes: { value: '13.50' }, rang: { value: '7', total: '28' }, etudiant_ine: 'INE-FICTIF' },
+        ues: {
+          'UE 1.1': { titre: 'Administrer les réseaux (fictif)', moyenne: { value: '14.10', moy: '11.90', rang: '4', total: '28' }, ECTS: { acquis: 5 } },
+          'UE 1.2': { titre: 'Connecter les entreprises (fictif)', moyenne: { value: '11.40', moy: '12.30', rang: '15', total: '28' }, ECTS: { acquis: 5 } },
+          'UE 1.3': { titre: 'Programmer (fictif)', moyenne: { value: '9.60', moy: '10.80', rang: '19', total: '28' }, ECTS: { acquis: 0 } },
+        },
+        ressources: {
+          R101: { titre: 'Cours fictif 1', moyenne: {}, evaluations: [{ id: 1, description: 'Contrôle', date: '2026-10-07', coef: '1', note: { value: '14.00', moy: '12.10' } },
+            ...(state.extraGrade ? [{ id: 2, description: 'Partiel fictif', date: '2026-12-16', coef: '2', note: { value: '9.00', moy: '10.40' } }] : [])] },
+          R102: { titre: 'Cours fictif 2', moyenne: {}, evaluations: [{ id: 3, description: 'TP noté', date: '2026-11-12', coef: '1', note: { value: 'ABS' } }, { id: 4, description: 'Examen', coef: '2', note: { value: '~' } }] },
+          R103: { titre: 'Cours fictif 3', moyenne: {}, evaluations: [] },
+        },
+        saes: { SAE11: { titre: 'Projet fictif', moyenne: {}, evaluations: [{ id: 5, description: 'Soutenance', date: '2026-12-02', coef: '1', note: { value: '11.50', moy: '12.00' } }] } } } });
     }
     // ---- Faux flux iCal de classe (DS, soutenance et TD à venir) ----
     if (url.pathname === '/cal/ical/G1-FICTIF/schedule.ics') {

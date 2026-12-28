@@ -25,8 +25,9 @@ besoin d'ouvrir le site d'eCampus pour son usage courant.
 ## Positioning
 
 Appli indépendante et non officielle : elle ne reprend ni l'identité de l'université ni celle de Moodle. Sans serveur :
-le téléphone parle directement à eCampus, le mot de passe universitaire n'est tapé que sur la vraie page de l'université
-et n'est jamais lu ni gardé par l'appli. Vraie lecture hors ligne de tout ce qui a été synchronisé, et jamais d'envoi
+le téléphone parle directement à eCampus, le mot de passe universitaire n'est tapé que sur la vraie page de l'université.
+Par défaut l'appli ne le garde pas ; avec « Garder mes identifiants », elle le garde chiffré sur le téléphone pour le
+bulletin ScoDoc et la reconnexion automatique, et l'efface sur demande. Vraie lecture hors ligne de tout ce qui a été synchronisé, et jamais d'envoi
 automatique d'un dépôt.
 
 ## Operating Context

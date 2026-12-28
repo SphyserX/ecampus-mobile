@@ -14,11 +14,13 @@ import { startSync } from '../core/sync.mjs';
 const SITE = 'http://ecampus.test';
 const mock = mockMoodle({ courses: 6 });
 const mockFetch = (url, init = {}) => mock.handle(new Request(url, { ...init, signal: undefined }));
-initRuntime({ env: { ECAMPUS_URL: SITE, PAUSE_MS: 0 }, db: createDb(nodeDriver()), net: nodeNet({ fetchImpl: mockFetch }), calls: 0 });
+initRuntime({ env: { ECAMPUS_URL: SITE, PAUSE_MS: 0 }, db: createDb(nodeDriver()), net: nodeNet({ fetchImpl: mockFetch, scodocBase: `${SITE}/scodoc` }), calls: 0 });
 await ensureSchema(rt.db);
 if (process.env.PREVIEW_EMPTY !== '1') {
   await rt.net.setToken('0123456789abcdef0123456789abcdef', SITE);
   await setMeta('ical_url', `${SITE}/cal/ical/G1-FICTIF/schedule.ics`);
+  // Identifiants gardés (faux CAS) : bulletin ScoDoc lu par la synchro, onglet Notes affiché. PREVIEW_NOTES=0 : sans.
+  if (process.env.PREVIEW_NOTES !== '0') rt.net.setCredentials({ user: 'etudiant', password: 'mot-de-passe-fictif', host: new URL(SITE).host });
   await startSync('aperçu');
 }
 const api = createApi();
