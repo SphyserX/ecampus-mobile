@@ -203,13 +203,18 @@ function scanDownloads(names) {
 // Android 17 : joindre 10.0.2.2 (faux eCampus, Moodle de test) demande la permission « réseau local », accordée ici
 // une fois pour toutes à l'APK de test (sans effet avant Android 17).
 let localNetwork = false;
-async function launch(waitMs = 6000) {
+const noticeOpen = '!!document.querySelector("dialog[aria-label=\\"Avant de commencer\\"][open]")';
+async function launch(waitMs = 6000, { keepNotice = false } = {}) {
   if (!localNetwork) { try { adb('shell', 'pm', 'grant', PKG, 'android.permission.ACCESS_LOCAL_NETWORK'); } catch { /* Android < 17 */ } localNetwork = true; }
   adb('shell', 'am', 'force-stop', PKG);
   const t0 = Date.now();
   adb('shell', 'am', 'start', '-W', '-n', `${PKG}/io.github.sphyserx.ecampus.MainActivity`);
   await sleep(waitMs);
   const p = await page();
+  // Avertissement du premier lancement : lu une fois, il ne doit plus revenir (voir le cas « avertissement »).
+  if (!keepNotice && await p.js(noticeOpen)) { await p.tap(button('/^J.ai compris$/')); await sleep(1500); }
+  // Nouveautés d'une version tout juste installée : refermées (voir le cas « messages »).
+  if (!keepNotice && await p.js('!!document.querySelector("dialog[aria-label=\\"Nouveautés\\"][open]")')) { await p.tap(button('/^Continuer$/')); await sleep(1000); }
   return { ...p, started: Date.now() - t0 };
 }
 const overview = 'fetch("/api/overview").then(r=>r.json()).then(o=>({n:o.assignments.length,running:o.sync.running,error:o.sync.error,finished:o.sync.finished}))';
@@ -504,7 +509,7 @@ const CASES = {
     if (!(await sheetOpen())) {
       check('Réglages ouverts (non connecté)', await openSettings(p), 'feuille fermée');
       await sleep(1000);
-      check('« Se connecter » touché', await p.tap(button('/^Se connecter$/')), 'absent');
+      check('« Se connecter » touché', await p.tap('[...document.querySelectorAll("dialog[open] button")].find(b=>/^Se connecter$/.test(b.textContent.trim()))'), 'absent');
     }
     // La feuille de connexion glisse depuis le bas : appui une fois l'animation finie, renouvelé si rien ne s'ouvre.
     const top = topActivity;
@@ -1142,7 +1147,7 @@ const CASES = {
     const dialog = 'document.querySelector("dialog[aria-label=\\"Connexion à eCampus\\"][open]")';
     if (!(await p.until(dialog, 6000))) {
       await openSettings(p); await sleep(800);
-      await p.tap(button('/^Se connecter$/'));
+      await p.tap('[...document.querySelectorAll("dialog[open] button")].find(b=>/^Se connecter$/.test(b.textContent.trim()))');
     }
     check('feuille de connexion ouverte', await p.until(dialog, 8000), await p.js('JSON.stringify([...document.querySelectorAll("dialog")].map(d=>[d.getAttribute("aria-label"),d.open]))'));
     await sleep(1500);
@@ -1213,6 +1218,60 @@ const CASES = {
     p.close();
     await fetch(`${MOCK}/__grade?on=0`);
   },
+  async avertissement() {
+    console.log('== Avertissement du premier lancement : montré une fois, avant la connexion');
+    let p = await launch(5000);
+    await p.js('fetch("/api/auth/logout",{method:"POST"}).then(()=>localStorage.removeItem("avertissement-lu"))'); await sleep(1500); p.close();
+    p = await launch(6000, { keepNotice: true });
+    const login = '!!document.querySelector("dialog[aria-label=\\"Connexion à eCampus\\"][open]")';
+    check('avertissement affiché, seul', await p.js(noticeOpen) && !(await p.js(login)), 'absent ou connexion déjà ouverte');
+    check('« J\'ai compris » touché', await p.tap(button('/^J.ai compris$/')), 'absent');
+    check('connexion proposée ensuite', await p.until(login, 5000), 'fermée');
+    check('avertissement fermé avant que la connexion s\'ouvre', !(await p.js(noticeOpen)), 'encore ouvert');
+    await sleep(1500); p.close();
+    p = await launch(6000, { keepNotice: true });
+    check('pas remontré à la réouverture', !(await p.js(noticeOpen)), 'revenu');
+    p.close();
+  },
+  // Message de l'auteur : notification appli fermée (une seule), bandeau à l'accueil, masqué pour de bon ; puis nouveautés.
+  async messages() {
+    console.log('== Messages de l\'auteur et nouveautés après une mise à jour');
+    tryAdb('shell', 'pm', 'grant', PKG, 'android.permission.POST_NOTIFICATIONS');
+    await fetch(`${MOCK}/__annoncer`);
+    let p = await launch(); await settled(p);
+    const id = `essai-${Date.now()}`, title = `Message ${id}`;
+    await fetch(`${MOCK}/__annoncer?id=${id}&title=${encodeURIComponent(title)}&body=Texte`);
+    // Deux passages programmés d'avance : une fois l'appli en arrière-plan, son JS est en pause.
+    await p.js('Capacitor.Plugins.Ecampus.runBackgroundNow()'); await p.js('Capacitor.Plugins.Ecampus.runBackgroundNow({delay:75})'); p.close();
+    adb('shell', 'input', 'keyevent', 'KEYCODE_HOME');
+    const count = () => tryAdb('shell', 'dumpsys', 'notification', '--noredact').split('\n').filter((l) => l.includes(title)).length;
+    let n = 0;
+    for (let i = 0; i < 40 && !n; i++) { await sleep(2000); n = count(); }
+    check('notification reçue appli fermée', n > 0, 'absente');
+    // Second passage du Worker sans rouvrir l'appli, texte corrigé entre-temps : s'il apparaissait, elle aurait été renvoyée.
+    await fetch(`${MOCK}/__annoncer?id=${id}&title=${encodeURIComponent(title)}&body=TexteCorrige`);
+    const lus = async () => (await (await fetch(`${MOCK}/__stats`)).json()).annoncesLues;
+    const avant = await lus();
+    for (let i = 0; i < 80 && (await lus()) <= avant; i++) await sleep(2000);
+    await sleep(3000);
+    check(`second passage fait (${avant} puis ${await lus()} lectures)`, (await lus()) > avant, 'le Worker n\'a pas relu');
+    check('même message : une seule notification', !tryAdb('shell', 'dumpsys', 'notification', '--noredact').includes('TexteCorrige'), 'renvoyée');
+    p = await launch(5000);
+    const seen = `[...document.querySelectorAll(".banner.message")].some(b=>b.textContent.includes(${JSON.stringify(title)}))`;
+    check('bandeau à l\'accueil', await p.until(seen, 10000), 'absent');
+    check('« Masquer » touché', await p.tap(sel('button[aria-label="Masquer ce message"]')), 'absent');
+    await sleep(800);
+    await p.js('localStorage.setItem("version-vue","0.8.1")'); await sleep(7000); p.close(); // le temps que la WebView l'écrive sur disque
+    p = await launch(6000, { keepNotice: true });
+    check('message masqué ne revient pas', !(await p.js(seen)), 'revenu');
+    const news = 'document.querySelector("dialog[aria-label=\\"Nouveautés\\"][open]")';
+    check('nouveautés affichées après une mise à jour', await p.until(`${news}?.querySelector("li")`, 8000), 'absentes');
+    await sleep(800); await p.tap(button('/^Continuer$/')); await sleep(1000); p.close();
+    p = await launch(6000, { keepNotice: true });
+    check('nouveautés montrées une seule fois', !(await p.js(`!!${news}`)), 'revenues');
+    p.close();
+    await fetch(`${MOCK}/__annoncer`);
+  },
   // Touche Retour d'Android, un niveau à la fois : cours ouvert, onglet, recherche, feuille, fiche ; quitter seulement depuis
   // « À rendre » sans rien d'ouvert.
   async retour() {
@@ -1255,7 +1314,7 @@ const CASES = {
     const [user, pass, ical] = readFileSync(process.env.E2E_CREDS, 'utf8').split('\n').map((x) => x.replace(/\r$/, ''));
     let p = await launch(6000);
     const dialog = 'document.querySelector("dialog[aria-label=\\"Connexion à eCampus\\"][open]")';
-    if (!(await p.until(dialog, 8000))) { await openSettings(p); await sleep(800); await p.tap(button('/^Se connecter$/')); }
+    if (!(await p.until(dialog, 8000))) { await openSettings(p); await sleep(800); await p.tap('[...document.querySelectorAll("dialog[open] button")].find(b=>/^Se connecter$/.test(b.textContent.trim()))'); }
     check('feuille de connexion ouverte', await p.until(dialog, 8000), 'fermée');
     await sleep(1500);
     await p.tap(`${dialog}?.querySelector("button[aria-label=\\"Garder mes identifiants\\"]")`);

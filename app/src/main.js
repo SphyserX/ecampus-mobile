@@ -4,6 +4,7 @@ import './style.css';
 import './lib/theme.svelte.js';
 import App from './App.svelte';
 import { initRuntime } from '../../core/runtime.mjs';
+import { checkMessages } from '../../core/messages.mjs';
 import { createDb, ensureSchema } from '../../core/db.mjs';
 import { createApi } from '../../core/api.mjs';
 import { startSync } from '../../core/sync.mjs';
@@ -19,7 +20,8 @@ async function boot() {
   const db = createDb(await capacitorDriver());
   await ensureSchema(db);
   initRuntime({
-    env: { ECAMPUS_URL: import.meta.env.VITE_ECAMPUS_URL || 'https://ecampus.paris-saclay.fr', ALLOW_HTTP_ICAL: import.meta.env.VITE_ALLOW_HTTP_ICAL || '' }, db, net: capacitorNet,
+    env: { ECAMPUS_URL: import.meta.env.VITE_ECAMPUS_URL || 'https://ecampus.paris-saclay.fr', ALLOW_HTTP_ICAL: import.meta.env.VITE_ALLOW_HTTP_ICAL || '',
+      BROADCAST_URL: import.meta.env.VITE_BROADCAST_URL || 'https://raw.githubusercontent.com/SphyserX/ecampus-mobile/main/annonces.json', BROADCAST_EVERY_S: import.meta.env.VITE_BROADCAST_URL ? 0 : undefined }, db, net: capacitorNet,
     onSync: (phase) => window.dispatchEvent(new CustomEvent('ecampus-sync', { detail: phase })),
     notify: capacitorNotify,
   });
@@ -46,8 +48,11 @@ async function boot() {
   // Synchro à l'ouverture : les écrans s'affichent d'abord depuis la base.
   startSync('ouverture').catch(() => {});
   checkUpdateDaily().catch(() => {});
+  const readMessages = () => checkMessages().then((read) => { if (read) window.dispatchEvent(new Event('ecampus-sync')); });
+  readMessages();
   document.addEventListener('visibilitychange', async () => {
     if (document.visibilityState !== 'visible') return;
+    readMessages();
     if (Date.now() / 1000 - (Number(await getMeta('sync_finished')) || 0) > 600) startSync('retour').catch(() => {});
   });
 }

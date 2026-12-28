@@ -10,6 +10,8 @@
   import Pager from './lib/Pager.svelte';
   import Settings from './lib/Settings.svelte';
   import TokenSetup from './lib/TokenSetup.svelte';
+  import WhatsNew from './lib/WhatsNew.svelte';
+  import Notice from './lib/Notice.svelte';
   import IcalSheet from './lib/IcalSheet.svelte';
   import { app, loadOverview, startSync, syncShown, ui } from './lib/store.svelte.js';
   import { tabsFor, route, go, flags } from './lib/nav.svelte.js';
@@ -81,4 +83,6 @@
 {#if !covered && !wide}<TabBar {tabs} {view} {late} {progress} />{/if}
 <Settings open={ui.settings} onclose={() => (ui.settings = false)} />
 <TokenSetup />
+<Notice />
+<WhatsNew />
 <IcalSheet />

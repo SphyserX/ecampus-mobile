@@ -18,9 +18,9 @@
     ui.rev++;
   }
 
-  // Premier lancement sans session : la feuille s'ouvre d'elle-même, une seule fois.
+  // Premier lancement sans session : la feuille s'ouvre d'elle-même, une seule fois, après l'avertissement.
   $effect(() => {
-    if (!asked && app.data?.setup && !app.data.setup.tokenSet) { asked = true; ui.token = true; }
+    if (!asked && ui.noticeDone && app.data?.setup && !app.data.setup.tokenSet) { asked = true; ui.token = true; }
   });
 
   // La page de connexion d'eCampus s'ouvre dans une fenêtre dédiée : le mot de passe y est tapé sur le vrai site. Sans la
@@ -51,7 +51,7 @@
     </div>
   {:else}
     <label class="keep">
-      <span class="lb">Garder mes identifiants<span class="hint">Pour tes notes et la reconnexion automatique. Ton mot de passe universitaire, qui ouvre tout ton compte, est alors gardé chiffré sur ce téléphone. Tu peux l'effacer quand tu veux.</span></span>
+      <span class="lb">Garder mes identifiants<span class="hint">Il les faut pour les notes : leur site demande de se reconnecter à chaque fois. Ton mot de passe, qui ouvre tout ton compte universitaire, reste chiffré sur ce téléphone. Effaçable à tout moment.</span></span>
       <button class="switch" role="switch" aria-checked={ui.keep} aria-label="Garder mes identifiants" onclick={() => (ui.keep = !ui.keep)}></button>
     </label>
   {/if}

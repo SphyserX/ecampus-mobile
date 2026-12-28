@@ -53,6 +53,8 @@ dépôt préparé aurait pu retirer d'eCampus un fichier ajouté ailleurs après
   lisible sur un téléphone rooté ou par une analyse du stockage. Option : chiffrement SQLCipher avec une clé du Keystore.
 - **Mot de passe gardé** (option) : il ouvre tout le compte universitaire. Le Keystore empêche de lire une copie du
   stockage, mais un téléphone rooté ou compromis peut le faire déchiffrer par l'appli.
+- **Messages de l'auteur** : quiconque peut écrire sur la branche `main` du dépôt peut afficher un message et un lien à tous
+  les utilisateurs. L'appli n'affiche que du texte, n'accepte que des liens https et ne les ouvre que si on les touche.
 - **Fichiers téléchargés et exports de notes** : en clair, dans le dossier privé de l'appli ou là où l'utilisateur
   enregistre l'export.
 - **Page de connexion** : c'est la vraie page de l'université dans une WebView. La protection contre l'hameçonnage repose

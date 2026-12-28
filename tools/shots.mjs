@@ -15,7 +15,7 @@ const VIEWS = [['liste', '#/'], ['devoir', '#/a/1010'], ['cours', '#/courses'], 
 for (const theme of ['dark', 'light']) {
   for (const [name, w, h, dpr] of SIZES) {
     const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1, isMobile: name === 'telephone', hasTouch: true, colorScheme: theme });
-    await ctx.addInitScript((t) => localStorage.setItem('theme', t), theme);
+    await ctx.addInitScript((t) => { localStorage.setItem('theme', t); localStorage.setItem('avertissement-lu', '1'); }, theme);
     const page = await ctx.newPage();
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));

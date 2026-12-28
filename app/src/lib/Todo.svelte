@@ -4,6 +4,7 @@
   import { app, ui, startSync, syncShown } from './store.svelte.js';
   import { route, go, onBack } from './nav.svelte.js';
   import { pull } from './pull.js';
+  import MessagesBanner from './MessagesBanner.svelte';
   import { update } from './update.svelte.js';
   import { shortCountdown, urgency, groupOf, GROUPS, dayKeyOf, dayLabel, time } from './format.js';
 
@@ -83,7 +84,7 @@
     if (!s) return '';
     if (syncing) return 'synchro…';
     if (s.error) return 'hors ligne';
-    if (!s.finished) return 'jamais synchronisé';
+    if (!s.finished) return app.data.setup.tokenSet ? 'jamais synchronisé' : '';
     const m = Math.round((app.now - s.finished) / 60);
     return m < 2 ? 'à jour' : m < 60 ? `il y a ${m} min` : m < 1440 ? `il y a ${Math.round(m / 60)} h` : `il y a ${Math.round(m / 1440)} j`;
   });
@@ -123,6 +124,7 @@
     </div>
   {/if}
 
+  <MessagesBanner />
   {#if update.info?.available}
     <div class="banner info">Version {update.info.versionName} de l'appli disponible. <button class="btn sm" onclick={() => (ui.settings = true)}>Voir</button></div>
   {/if}
@@ -168,6 +170,8 @@
 
   {#if app.loading}
     <div class="group">{#each [0, 1, 2, 3, 4] as i}<div class="skrow"><div class="sk"></div><div class="sk"></div></div>{/each}</div>
+  {:else if !groups.length && !showNow && !app.data?.setup?.tokenSet}
+    <div class="empty"><Icon name="list" /><b>Pas encore connecté</b><span>Connecte-toi à eCampus pour voir tes devoirs, tes cours et ton agenda.</span><button class="btn pri gact" onclick={() => (ui.token = true)}>Se connecter</button></div>
   {:else if !groups.length && !showNow}
     <div class="empty"><Icon name={query || course ? 'search' : 'check'} /><b>{query || course ? 'Aucun résultat' : 'Rien à rendre'}</b><span>{query || course ? 'Essaie un autre mot ou un autre cours.' : 'Tous tes devoirs sont rendus.'}</span></div>
   {/if}

@@ -6,7 +6,7 @@
   let body = $state();
   $effect(() => {
     if (!el) return;
-    if (open && !el.open) { el.classList.remove('closing'); el.showModal(); body?.style.removeProperty('transform'); }
+    if (open && !el.open) { el.classList.remove('closing'); el.showModal(); body?.style.removeProperty('transform'); body?.focus({ preventScroll: true }); }
     else if (!open && el.open) dismiss();
   });
 
@@ -75,7 +75,7 @@
 </script>
 
 <dialog bind:this={el} class="sheet" class:wide aria-label={title || undefined} onclose={() => onclose?.()} oncancel={(e) => { e.preventDefault(); onclose?.(); }} onclick={(e) => e.target === el && onclose?.()}>
-  <div class="sheet-body" bind:this={body} onscroll={() => (scrolled = body.scrollTop > 0)}>
+  <div class="sheet-body" tabindex="-1" bind:this={body} onscroll={() => (scrolled = body.scrollTop > 0)}>
     <div class="sheet-head" bind:this={head} class:scrolled onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up}>
       <div class="grab" aria-hidden="true"></div>
       {#if title}<div class="sheet-title"><h2>{title}</h2><button class="tbtn" onclick={() => onclose?.()} onpointerdown={(e) => e.stopPropagation()}>Fermer</button></div>{/if}

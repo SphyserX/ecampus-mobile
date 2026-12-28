@@ -58,7 +58,17 @@ setInterval(loadOverview, 15000);
 // ce compteur (une note en cours de frappe ne doit pas être rechargée sous les doigts).
 window.addEventListener('ecampus-sync', (e) => { loadOverview(); if (e.detail === 'fin' || e.detail === 'fichiers') ui.sync++; });
 
+const NOTICE_KEY = 'avertissement-lu';
+function noticeSeen() { try { return localStorage.getItem(NOTICE_KEY) === '1'; } catch { return false; } }
+
 // État d'interface partagé : la feuille de réglages s'ouvre depuis n'importe quel écran.
 // calDay : jour à ouvrir dans l'agenda (depuis un DS de la liste « À rendre »).
 // keep : case « Garder mes identifiants » de la connexion (cochée d'office quand on vient de « Activer les notes »).
-export const ui = $state({ sync: 0, settings: false, token: false, ical: false, rev: 0, calDay: null, keep: false });
+export const ui = $state({ sync: 0, settings: false, token: false, ical: false, rev: 0, calDay: null, keep: false, whatsnew: false, notice: !noticeSeen(), noticeDone: noticeSeen() });
+// Avertissement lu : gardé sur le téléphone, y compris après une déconnexion.
+export function noticeRead() {
+  ui.notice = false;
+  // La suite (connexion) attend que la feuille soit sortie : jamais deux feuilles l'une sur l'autre.
+  setTimeout(() => { ui.noticeDone = true; }, 320);
+  try { localStorage.setItem(NOTICE_KEY, '1'); } catch { /* stockage indisponible : il reviendra à la prochaine ouverture */ }
+}

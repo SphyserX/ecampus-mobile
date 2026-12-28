@@ -42,7 +42,9 @@ Il te faut un téléphone ou une tablette sous **Android 8 ou plus récent**. Il
 3. Ouvre l'appli et connecte-toi. La page de ton université s'affiche : choisis ton établissement et entre tes identifiants.
 4. Pour l'emploi du temps : **Réglages → Compte → Emploi du temps**, puis colle ton lien iCal.
 
-**Mises à jour :** l'appli te prévient quand une nouvelle version sort. Tu peux aussi chercher toi-même dans **Réglages → Mise à jour**. Android te demande toujours confirmation avant d'installer.
+**Mises à jour :** l'appli te prévient quand une nouvelle version sort. Tu peux aussi chercher toi-même dans **Réglages → Mise à jour**. Android te demande toujours confirmation avant d'installer. Les nouveautés s'affichent une fois à l'ouverture suivante.
+
+**Messages :** en cas de panne connue ou d'information importante, l'appli peut afficher un message et envoyer une notification, une seule fois. Tu peux couper ces notifications dans **Réglages → Messages sur l'appli**.
 
 ## Pourquoi garder mes identifiants ?
 
@@ -61,7 +63,7 @@ Elles restent sur ton téléphone. L'appli ne contient ni publicité ni mesure d
 | eCampus et la page de connexion de ton établissement | connexion, devoirs, cours, dépôts |
 | Le site de ton emploi du temps | si tu as ajouté un lien |
 | Le site des bulletins de l'IUT de Vélizy | si tu as gardé tes identifiants |
-| GitHub | recherche de mise à jour, une fois par jour au plus |
+| GitHub | recherche de mise à jour (une fois par jour au plus) et lecture des messages sur l'appli (toutes les 6 heures au plus) |
 
 - Le jeton d'accès à eCampus et, si tu l'as choisi, ton mot de passe sont chiffrés avec une clé de l'Android Keystore.
 - Ton mot de passe n'est envoyé qu'à la page de connexion où tu l'as tapé et à celle du site des bulletins. S'il est refusé une fois, l'appli cesse de l'envoyer pour ne pas bloquer ton compte.
@@ -110,6 +112,10 @@ bash tools/mock.sh              # lance le faux eCampus (identifiants : etudiant
 ```
 
 L'APK de test s'installe à côté de la vraie appli. Il cherche le faux eCampus à l'adresse `10.0.2.2:8788`, celle de ton ordinateur vu depuis un émulateur Android.
+
+**Publier un message** à tous les utilisateurs : `node tools/annonce.mjs "Titre" "Texte"` montre le résultat, `--publier` l'envoie. Options : `--lien`, `--bouton`, `--jusqu AAAA-MM-JJ`, `--sans-notif`, `--liste`, `--retirer <id>`. Le script modifie `annonces.json` sur `main`, que chaque appli relit d'elle-même ; il n'y a pas de serveur d'envoi.
+
+**Publier une version** : monter les numéros de version, décrire les changements dans `nouveautes.json`, puis `bash tools/release.sh`.
 
 Une correction ou une idée ? Ouvre d'abord un ticket. Une demande de fusion doit passer les tests, lancés automatiquement par GitHub, et ne contenir aucune donnée personnelle.
 

@@ -14,9 +14,10 @@ import { exportNotes, importNotes } from './notes.mjs';
 import { getPrefs, setPrefs, PRESETS, planReminders, refreshReminders } from './reminders.mjs';
 import { getDeposit, addFiles, removeFile, setKeep, cancelDeposit, checkDeposit, sendDeposit, resumeInterrupted, finalize, pendingIds, DepositError } from './deposit.mjs';
 import { connect } from './auth.mjs';
+import { activeMessages, dismissMessage } from './messages.mjs';
 import { syncScodoc, scodocStatus, semesters, bulletin, clearScodoc, credentialsState, notesAvailable, newCount, markSeen } from './scodoc.mjs';
 
-export const VERSION = '0.8.1';
+export const VERSION = '0.9.0';
 const nowSec = () => Math.floor(Date.now() / 1000);
 const err = (c, status, error) => c.json({ error }, status);
 const body = async (c) => { try { return (await c.req.json()) ?? {}; } catch { return {}; } };
@@ -63,7 +64,7 @@ export function createApi() {
     await rt.db.tx(async (t) => {
       for (const table of ['submissions', 'notes', 'assignments', 'course_contents', 'calendar_events', 'announcements',
         'notifications', 'timetable', 'course_alias', 'notif_log', 'offline_files', 'courses', 'scodoc']) await t.exec(`DELETE FROM ${table}`);
-      await t.exec("DELETE FROM meta WHERE key != 'schema_version'");
+      await t.exec("DELETE FROM meta WHERE key != 'schema_version' AND key NOT LIKE 'broadcast_%'");
     });
     return c.json({ ok: true });
   });
@@ -98,10 +99,10 @@ export function createApi() {
     return c.json({
       now,
       version: VERSION,
-      // Champs du format d'ecampus-open sans équivalent ici (mise à jour du serveur, messages, auto-mise à jour) :
+      messages: await activeMessages(now),
+      // Champs du format d'ecampus-open sans équivalent ici (mise à jour du serveur, auto-mise à jour) :
       // toujours vides, gardés pour que les deux versions partagent le même format.
       update: null,
-      messages: [],
       selfUpdate: null,
       setup: {
         tokenSet: await hasToken(), site: siteUrl(), ical: !!(await icalUrl()), icalError: (await getMeta('ical_error')) || null,
@@ -294,6 +295,8 @@ export function createApi() {
   app.put('/api/notif-prefs', async (c) => {
     try { const p = await setPrefs(await body(c)); await refreshReminders().catch(() => {}); return c.json({ ...p, presets: PRESETS }); } catch (e) { return err(c, 400, e.message); }
   });
+  // Message de l'auteur masqué : il ne revient plus.
+  app.post('/api/messages/:id/dismiss', async (c) => ((await dismissMessage(c.req.param('id'))) ? c.json({ ok: true }) : err(c, 400, 'message inconnu')));
   app.get('/api/reminders', async (c) => c.json(await planReminders()));
 
   // ---- Notes perso : export et import JSON ----

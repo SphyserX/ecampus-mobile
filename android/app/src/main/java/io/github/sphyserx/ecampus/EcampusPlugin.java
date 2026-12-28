@@ -617,8 +617,9 @@ public class EcampusPlugin extends Plugin {
     @PluginMethod
     public void runBackgroundNow(PluginCall call) {
         if (!BuildConfig.DEBUG) { call.reject("Indisponible.", "release"); return; }
-        // 8 s de délai : le temps de passer l'appli en arrière-plan (le Worker ne tourne pas appli ouverte).
-        androidx.work.WorkManager.getInstance(getContext()).enqueue(new androidx.work.OneTimeWorkRequest.Builder(SyncWorker.class).setInitialDelay(8, java.util.concurrent.TimeUnit.SECONDS).build());
+        // 8 s de délai par défaut : le temps de passer l'appli en arrière-plan (le Worker ne tourne pas appli ouverte).
+        long delay = Math.max(1, call.getInt("delay", 8));
+        androidx.work.WorkManager.getInstance(getContext()).enqueue(new androidx.work.OneTimeWorkRequest.Builder(SyncWorker.class).setInitialDelay(delay, java.util.concurrent.TimeUnit.SECONDS).build());
         call.resolve();
     }
 

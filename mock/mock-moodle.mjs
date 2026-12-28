@@ -286,6 +286,10 @@ export function mockMoodle({ courses = 6, assignmentsPerCourse = 3, token = MOCK
       state.fileTime += 1;
       return Response.json({ ok: true, big: state.big });
     }
+    // Messages de l'auteur (annonces.json) : /__annonces les sert, /__annoncer?id=…&title=…&body=… en publie un.
+    if (url.pathname === '/__annonces') state.annoncesLues = (state.annoncesLues ?? 0) + 1;
+    if (url.pathname === '/__annonces') return Response.json({ messages: state.annonces ?? [] });
+    if (url.pathname === '/__annoncer') { const id = url.searchParams.get('id'); state.annonces = id ? [{ id, title: url.searchParams.get('title'), body: url.searchParams.get('body'), notify: true }] : []; return Response.json({ ok: true }); }
     // Note ajoutée au faux bulletin (alerte « Nouvelle note » du Worker) ; ?on=0 la retire.
     if (url.pathname === '/__grade') { state.extraGrade = url.searchParams.get('on') !== '0'; return Response.json({ ok: true, extraGrade: state.extraGrade }); }
     if (url.pathname === '/__newassign') { state.extraAssign++; return Response.json({ ok: true }); }
@@ -294,7 +298,7 @@ export function mockMoodle({ courses = 6, assignmentsPerCourse = 3, token = MOCK
     if (url.pathname === '/__badsig') { state.badSignature = url.searchParams.get('on') === '1'; return Response.json({ ok: true }); }
     if (state.delay) await new Promise((r) => setTimeout(r, state.delay));
     if (url.pathname === '/__rotate') { valid = url.searchParams.get('to') || 'fedcba9876543210fedcba9876543210'; return Response.json({ ok: true }); }
-    if (url.pathname === '/__stats') return Response.json({ calls: state.calls, byFunction: state.byFunction, saved: state.saved.length, invalid: state.invalid });
+    if (url.pathname === '/__stats') return Response.json({ calls: state.calls, byFunction: state.byFunction, saved: state.saved.length, invalid: state.invalid, annoncesLues: state.annoncesLues ?? 0 });
     if (url.pathname === '/__saved') return Response.json(state.saved.map((x) => ({ assign: x.assign, files: x.files.map((f) => ({ name: f.name, size: f.bytes.length })) })));
     const bad = (errorcode) => Response.json({ exception: 'moodle_exception', errorcode, message: errorcode });
     if (url.pathname === '/webservice/rest/server.php' && request.method === 'POST') {

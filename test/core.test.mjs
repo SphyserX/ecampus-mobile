@@ -6,7 +6,8 @@ import { createDb, ensureSchema, getMeta, setMeta } from '../core/db.mjs';
 import { SCHEMA, MIGRATIONS } from '../core/schema.mjs';
 import { nodeDriver, nodeNet } from '../platform/node.mjs';
 import { startSync } from '../core/sync.mjs';
-import { createApi, connect } from '../core/api.mjs';
+import { createApi, connect, VERSION } from '../core/api.mjs';
+import { checkMessages, cleanMessage } from '../core/messages.mjs';
 import { extractToken, checkSignature } from '../core/token.mjs';
 import { md5 } from '../core/md5.mjs';
 import { planReminders, refreshReminders, notifId } from '../core/reminders.mjs';
@@ -736,6 +737,33 @@ test('emploi du temps : une coupure passagère est réessayée, une panne durabl
   await assert.rejects(syncTimetable());
   assert.match(await getMeta('ical_error'), /ConnectException/);
   rt.net.get = real;
+});
+
+test('messages : affichés, masqués pour de bon, gardés après une déconnexion', async () => {
+  rt.env.BROADCAST_URL = `${SITE}/__annonces`;
+  mock.state.annonces = [{ id: 'panne-1', title: 'Panne', body: 'Texte', notify: true }, { id: 'expire', title: 'Vieux', until: '2020-01-01' },
+    { id: 'piege', title: 'Piège', link: 'javascript:alert(1)' }, { id: 'MAUVAIS id', title: 'x' }];
+  const t = Math.floor(Date.now() / 1000);
+  assert.equal(await checkMessages(t), true);
+  assert.deepEqual((await get('/api/overview')).messages.map((m) => m.id), ['panne-1']);
+  assert.ok((await getMeta('broadcast_notified')).includes('panne-1'), 'vu en bandeau : pas de notification ensuite');
+  assert.equal(await checkMessages(t + 3600), false, 'pas de relecture avant 6 h');
+  assert.equal((await send('/api/messages/panne-1/dismiss')).status, 200);
+  await send('/api/auth/logout');
+  assert.equal(await checkMessages(t + 7 * 3600), true);
+  assert.deepEqual((await get('/api/overview')).messages, []);
+  rt.net.get = async () => { throw new Error('réseau'); };
+  assert.equal(await checkMessages(t + 14 * 3600), false);
+});
+
+test('fichiers publiés : annonces.json valide, nouveautes.json décrit la version en cours', async () => {
+  const read = async (f) => JSON.parse(await readFile(new URL(`../${f}`, import.meta.url), 'utf8'));
+  const { messages } = await read('annonces.json');
+  for (const m of messages) assert.deepEqual(cleanMessage(m), m, `message invalide : ${m?.id}`);
+  assert.equal(new Set(messages.map((m) => m.id)).size, messages.length);
+  const news = await read('nouveautes.json');
+  assert.equal((await read('package.json')).version, VERSION);
+  assert.ok(news[VERSION]?.length > 0, `nouveautes.json : rien pour ${VERSION}`);
 });
 
 test('migration 5 : table du bulletin recréée, données gardées', async () => {

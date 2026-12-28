@@ -17,7 +17,7 @@ echo "sdk.dir=$ANDROID_HOME" > android/local.properties
 if [ "$kind" = test ] || [ "$kind" = moodle ]; then
   site=http://10.0.2.2:8788; [ "$kind" = moodle ] && site=http://10.0.2.2:8789
   # APK de test : lien d'emploi du temps en http permis (flux iCal du faux eCampus ; le natif ne l'accepte qu'en test).
-  VITE_ECAMPUS_URL=$site VITE_ALLOW_HTTP_ICAL=1 npx vite build --logLevel error --minify false --sourcemap inline >/dev/null
+  VITE_ECAMPUS_URL=$site VITE_BROADCAST_URL=http://10.0.2.2:8788/__annonces VITE_ALLOW_HTTP_ICAL=1 npx vite build --logLevel error --minify false --sourcemap inline >/dev/null
   npx cap sync android >/dev/null
   (cd android && bash gradlew -q -PecampusTestSite=$site ${ECAMPUS_VERSION_CODE:+-PecampusVersionCode=$ECAMPUS_VERSION_CODE} assembleDebug 2>&1 | grep -vE "^w: |warning:|unchecked or unsafe|Recompile with" >&2 || true)
   out=android/app/build/outputs/apk/debug/app-debug.apk

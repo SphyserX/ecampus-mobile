@@ -31,7 +31,7 @@ export async function getPrefs() {
   let saved = {};
   try { saved = JSON.parse((await getMeta('notif_prefs')) || '{}') ?? {}; } catch { saved = {}; }
   const tokens = (v, dflt) => (Array.isArray(v) ? parseReminders(v.join(',')).map((t) => t.token) : dflt);
-  return { assign: tokens(saved.assign, ['3d', '1d', '3h']), exam: tokens(saved.exam, ['2d']), news: saved.news !== false, ann: saved.ann !== false };
+  return { assign: tokens(saved.assign, ['3d', '1d', '3h']), exam: tokens(saved.exam, ['2d']), news: saved.news !== false, ann: saved.ann !== false, msg: saved.msg !== false };
 }
 export async function setPrefs(p) {
   const cur = await getPrefs();
@@ -42,7 +42,7 @@ export async function setPrefs(p) {
     if (parsed.length !== v.length || parsed.some((t) => t.before > MAX_LEAD)) throw new Error('rappel invalide (exemples : 3d, 12h, 30m ; 60 jours au plus)');
     return [...new Set(parsed.map((t) => t.token))];
   };
-  const next = { assign: norm(p.assign, 'assign'), exam: norm(p.exam, 'exam'), news: typeof p.news === 'boolean' ? p.news : cur.news, ann: typeof p.ann === 'boolean' ? p.ann : cur.ann };
+  const next = { assign: norm(p.assign, 'assign'), exam: norm(p.exam, 'exam'), news: typeof p.news === 'boolean' ? p.news : cur.news, ann: typeof p.ann === 'boolean' ? p.ann : cur.ann, msg: typeof p.msg === 'boolean' ? p.msg : cur.msg };
   await setMeta('notif_prefs', JSON.stringify(next));
   return next;
 }

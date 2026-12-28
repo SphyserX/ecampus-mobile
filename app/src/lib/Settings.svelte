@@ -31,7 +31,7 @@
   async function save(patch) {
     const prev = prefs;
     prefs = { ...prefs, ...patch };
-    const r = await fetch('/api/notif-prefs', { method: 'PUT', body: JSON.stringify({ assign: prefs.assign, exam: prefs.exam, news: prefs.news, ann: prefs.ann }) });
+    const r = await fetch('/api/notif-prefs', { method: 'PUT', body: JSON.stringify({ assign: prefs.assign, exam: prefs.exam, news: prefs.news, ann: prefs.ann, msg: prefs.msg }) });
     prefs = r.ok ? await r.json() : prev;
   }
   const toggle = (key, tok) => save({ [key]: prefs[key].includes(tok) ? prefs[key].filter((x) => x !== tok) : [...prefs[key], tok] });
@@ -121,6 +121,10 @@
         <span class="lb">Annonces des professeurs</span>
         <button class="switch" role="switch" aria-checked={prefs.ann} aria-label="Annonces des professeurs" onclick={() => save({ ann: !prefs.ann })}></button>
       </div>
+      <div class="setrow">
+        <span class="lb">Messages sur l'appli<span class="hint">Pannes connues, informations importantes</span></span>
+        <button class="switch" role="switch" aria-checked={prefs.msg} aria-label="Messages sur l'appli" onclick={() => save({ msg: !prefs.msg })}></button>
+      </div>
     {/if}
   </div>
 
@@ -203,6 +207,10 @@
       {/if}
     </div>
     {#if update.info?.available && update.info.notes}<p class="updnotes">{update.info.notes}</p>{/if}
+    <div class="setrow">
+      <span class="lb">Nouveautés<span class="hint">Version {app.data?.version ?? ''}</span></span>
+      <button class="tbtn" onclick={() => { onclose?.(); ui.whatsnew = true; }}>Voir</button>
+    </div>
   </div>
 
   {#if app.data?.setup?.tokenSet}

@@ -62,7 +62,7 @@
     <div class="empty">
       <Icon name="grade" />
       <b>Notes non activées</b>
-      <span>Reconnecte-toi en cochant « Garder mes identifiants » : l'appli lit ton bulletin ScoDoc (IUT de Vélizy), le garde hors ligne et te prévient à chaque nouvelle note.</span>
+      <span>Le site des notes (IUT de Vélizy) demande de se reconnecter à chaque fois : l'appli doit donc garder tes identifiants. Elle lit alors ton bulletin, le garde hors ligne et te prévient à chaque nouvelle note.</span>
       <button class="btn pri gact" onclick={reconnect}>Activer les notes</button>
     </div>
   {:else if data}

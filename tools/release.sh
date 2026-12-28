@@ -2,12 +2,13 @@
 # Publie une version : construit l'APK réel, écrit update.json (lu par l'appli pour se mettre à jour) et crée la release
 # GitHub v<version> avec les deux fichiers. L'appli lit releases/latest/download/update.json : la release doit être
 # marquée « latest » et lisible sans compte (dépôt public, ou releases dans un dépôt public).
-#   bash tools/release.sh "Notes de version affichées dans l'appli"
+#   bash tools/release.sh
+# Les notes viennent de nouveautes.json (version de package.json), aussi affichées dans l'appli après la mise à jour.
 set -euo pipefail
 trap 'echo "release.sh : échec à la ligne $LINENO" >&2' ERR
-notes=${1:?notes de version}
 DIR="$(cd "$(dirname "$0")" && pwd)"
 source "$DIR/env.sh"
+notes=$(cd "$DIR/.." && node -p 'const v = require("./package.json").version, n = require("./nouveautes.json")[v]; if (!n?.length) { console.error(`nouveautes.json : rien pour ${v}`); process.exit(1); } n.map((x) => `- ${x}`).join("\n")')
 apk=$(bash "$DIR/build-apk.sh" reel)
 # Sorties lues en entier : un « | head » ou « | grep -q » ferme le tube, l'outil reçoit SIGPIPE et pipefail arrête le script.
 badging=$("$ANDROID_HOME/build-tools/37.0.0/aapt2" dump badging "$apk")

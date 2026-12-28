@@ -35,6 +35,8 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
     override suspend fun doWork(): Result {
         val c = applicationContext
         if (MainActivity.visible) return Result.success()
+        // Messages de l'auteur : sans compte, ses pannes ne gênent rien d'autre.
+        try { Broadcast.sync(c) } catch (expected: SQLiteException) { Log.w("SyncWorker", "messages reportés : base occupée") }
         // Bulletin ScoDoc : indépendant du jeton eCampus, ses pannes ne retardent pas la synchro des devoirs.
         try { Grades.sync(c) } catch (expected: SQLiteException) { Log.w("SyncWorker", "bulletin reporté : base occupée") }
             catch (expected: JSONException) { Log.w("SyncWorker", "bulletin reporté : réponse inattendue") }
