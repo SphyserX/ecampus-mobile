@@ -89,6 +89,12 @@ typography:
     fontSize: "12px"
     fontWeight: 600
     lineHeight: 1.2
+  section:
+    fontFamily: "Figtree Variable, system-ui, -apple-system, Segoe UI, Roboto, sans-serif"
+    fontSize: "17px"
+    fontWeight: 700
+    lineHeight: 1.25
+    letterSpacing: "-0.01em"
   count:
     fontFamily: "Figtree Variable, system-ui, -apple-system, Segoe UI, Roboto, sans-serif"
     fontSize: "30px"
@@ -186,6 +192,11 @@ components:
   tabbar:
     backgroundColor: "{colors.concrete}"
     height: "64px"
+  grade-card:
+    backgroundColor: "{colors.card-white}"
+    rounded: "{rounded.xl}"
+    padding: "16px"
+    typography: "{typography.display}"
 ---
 
 # Design System: eCampus mobile
@@ -224,6 +235,7 @@ Un béton neutre chaud porte des cartes blanches ; le bleu d'action est la seule
 - **Rouge retard** (#c2342a, sombre #ff8378), fond #f9e4e1 : en retard, erreur, pastille de la barre d'onglets, déconnexion.
 - **Ambre bientôt** (#95560d, sombre #eaae62), fond #f6e9d6 : échéance proche, brouillon, avertissement.
 - **Vert rendu** (#1f7a4d, sombre #74d3a0), fond #e0f0e6 : rendu, hors ligne disponible, ajout.
+- **Notes** : une moyenne ou une note sous 10 passe en rouge, toujours accompagnée de la mention « Sous 10 » ; au-dessus, l'encre normale (pas d'ambre : une note n'est pas une échéance). « Nouveau » prend la teinte bleue des étiquettes DS.
 - **Pastilles de fichiers** (`--ft-*`, neuf teintes : doc, pdf, ppt, xls, zip, img, txt, code, média) : tuiles pleines à lettre blanche, identiques dans les deux thèmes.
 
 ### Named Rules
@@ -240,13 +252,14 @@ Un béton neutre chaud porte des cartes blanches ; le bleu d'action est la seule
 - **Title** (700, 19px, 1.25, -0.015em) : devoir ou cours d'une carte d'accueil (18px quand les deux cartes sont côte à côte). Les titres de feuille font 22px.
 - **Count** (750, 30px, 1, -0.03em) : décompte de la carte du devoir, ambre ou rouge selon l'urgence ; l'heure du cours en 26px.
 - **Body** (400-600, 16px, 1.45) : lignes de liste (600), texte courant ; prose limitée à 66ch.
-- **Label** (600-650, 14px) : sous-titres, groupes, méta ; pastilles d'état à 13px, onglets à 12px.
+- **Section** (700, 17px, 1.25, -0.01em, encre) : titres de groupe de liste, sections d'une fiche, groupes des réglages ; toujours plus grands que les titres de ligne (16px, 600) qu'ils annoncent, avec le compte en 15px gris.
+- **Label** (600-650, 14px) : sous-titres, méta ; pastilles d'état à 13px, onglets à 12px.
 
 ## Layout
 
-Pensé pour le téléphone d'abord (environ 360 x 780). Un seul flux vertical ; les groupes sont des cartes à 12px de la marge ; en-têtes de groupe en retrait de 32px. Les écrans défilent sous une barre d'application collante de 56px et au-dessus d'une barre d'onglets de 64px.
+Pensé pour le téléphone d'abord (environ 360 x 780). Un seul flux vertical ; les groupes sont des cartes à 12px de la marge ; en-têtes de groupe en retrait de 28px, alignés sur le texte des lignes (12 + 16px). Les écrans défilent sous une barre d'application collante de 56px et au-dessus d'une barre d'onglets de 64px.
 
-- **Téléphone** (jusqu'à 599px) : quatre onglets en bas, pager horizontal à accroche entre les vues, détail en plein écran.
+- **Téléphone** (jusqu'à 599px) : cinq onglets en bas (quatre si les notes sont hors de portée), pager horizontal à accroche entre les vues, détail en plein écran.
 - **Tablette portrait** (600 à 860px) : même mise en page, centrée sur une colonne de 640px.
 - **Tablette paysage et PC** (861px et plus) : rail de 240px (76px entre 861 et 1100px), liste de 340 à 440px, détail à droite sur fond carte ; plus d'onglets en bas.
 - **Rythme** : 4, 8, 12, 16, 20 et 32px ; lignes de liste de 64px minimum.
@@ -286,10 +299,13 @@ Ligne de 64px minimum : titre 600 sur 2 lignes maximum, sous-titre gris, échéa
 Champ de 52px, fond relevé, filet intérieur d'1px ; focus : filet bleu de 1,5px. Zone de note à rayon 16px, taille automatique.
 
 ### Navigation
-Barre d'onglets de 64px, quatre entrées, icône dans une pilule de 56 x 30, active en bleu avec icône pleine, pastille rouge de retard. Sur grand écran : rail à gauche, entrée active en carte blanche avec texte bleu. Ouvrir une fiche la fait arriver de la droite pendant que la liste recule de 25% et s'assombrit (0,42s) ; le retour refait le même chemin (0,34s). Changer d'onglet ou de thème est un fondu de 0,24s, l'ancienne image restant opaque dessous.
+Barre d'onglets de 64px, cinq entrées (À rendre, Cours, Agenda, Notes, Annonces ; Notes absent quand le bulletin est hors de portée), icône dans une pilule de 56 x 30, active en bleu avec icône pleine, pastille rouge de retard, pastille bleue du nombre de notes nouvelles. Les barres d'application restent collées en haut sur tous les écrans ; sur l'accueil, le grand titre défile et une barre compacte (titre 19px, recherche, réglages) prend sa place en haut dès qu'il sort de l'écran. La touche Retour d'Android remonte un niveau à la fois : feuille ouverte, recherche, fiche, onglet, puis seulement l'accueil quitte l'appli. Sur grand écran : rail à gauche, entrée active en carte blanche avec texte bleu. Ouvrir une fiche la fait arriver de la droite pendant que la liste recule de 25% et s'assombrit (0,42s) ; le retour refait le même chemin (0,34s). Changer d'onglet ou de thème est un fondu de 0,24s, l'ancienne image restant opaque dessous.
 
 ### Signature Component : les deux cartes d'accueil
-Deux cartes blanches de même gabarit (22px de rayon, 16px de marge intérieure, 176px de haut minimum) en tête de l'accueil, empilées sur téléphone, côte à côte de 600 à 860px, empilées dans la colonne de liste au-delà. **Devoir** : tuile bleue à icône d'envoi, « À rendre », titre, décompte, cours et échéance, puis deux boutons, « Voir ce devoir » (principal) et « Voir la liste » (secondaire, fait défiler jusqu'à la liste). **Cours** : tuile bleue à icône d'agenda, « Prochain cours » (ou « Cours en cours »), matière, heure de début en grand, horaire, type, salle et enseignant, puis « Voir l'agenda » ; toute la carte ouvre l'Agenda sur le jour du cours. Le devoir de la carte n'est pas répété dans la liste ; quand sa fiche est ouverte sur tablette, la carte porte un anneau bleu de 2px.
+Deux cartes blanches de même gabarit (22px de rayon, 16px de marge intérieure, 176px de haut minimum) en tête de l'accueil, empilées sur téléphone, côte à côte de 600 à 860px, empilées dans la colonne de liste au-delà. **Devoir** : tuile bleue à icône d'envoi, « À rendre », titre, décompte, cours et échéance, puis deux boutons, « Voir ce devoir » (principal) et « Voir la liste » (secondaire, fait défiler jusqu'à la liste). **Cours** : tuile bleue à icône d'agenda, « Prochain cours » (ou « Cours en cours »), matière, heure de début en grand, horaire, type, salle et enseignant, puis « Voir l'agenda » ; toute la carte ouvre l'Agenda sur le jour du cours. Le devoir de la carte n'est pas répété dans la liste ; quand sa fiche est ouverte sur tablette, la carte porte un anneau bleu de 2px. Sur grand écran, la liste est déjà visible : pas de « Voir la liste », et plus aucun bouton (ni hauteur réservée) quand la fiche du devoir est déjà ouverte à droite.
+
+### Notes (bulletin ScoDoc)
+Carte de la moyenne générale au gabarit des cartes d'accueil : moyenne en 32px, « Rang dans la promo » à droite en 26px, ligne « Bulletin ScoDoc · mis à jour … » dessous. Compétences en lignes (moyenne à droite, « promo » en gris), ressources et SAÉ en lignes dépliables dont les évaluations s'ouvrent sur fond relevé, décalées de 28px ; une mention (Absent, Excusé) est une pastille, une évaluation sans note dit « Pas de note » en gris. Une ressource qui contient une note nouvelle est dépliée d'office. Une légende en 13px explique « promo » et « moyenne indicative » en bas de l'écran.
 
 ### Mouvement
 Une seule courbe pour les déplacements, `--spring` (cubic-bezier(.32,.72,0,1), ressort amorti critique, sans rebond). Feuilles : entrée par le bas en 0,44s, sortie par le même chemin en 0,26s accélérée, depuis la position affichée (doigt lâché compris, l'élan projeté décide de la fermeture). Pastille des contrôles segmentés : glissement de 0,36s. Retour tactile dès l'appui : rétrécissement de 0,98 à 0,985 et teinte. L'icône d'onglet qui devient active se resserre puis revient (0,42s). Sous `prefers-reduced-motion` : aucun déplacement ni mise à l'échelle, des fondus de 0,18 à 0,2s, les changements de couleur restent.

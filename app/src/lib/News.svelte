@@ -33,7 +33,7 @@
       <div class="group">
         {#each data.announcements as a (a.id)}
           <article class="news">
-            <h3>{a.subject}</h3>
+            <h2>{a.subject}</h2>
             <p class="meta-line">{[a.course, a.author, when(a.created)].filter(Boolean).join(' · ')}</p>
             <div class="prose small" class:clamp={long(a.message) && !open[a.id]}>{@html a.message}</div>
             {#if long(a.message)}<button class="linkbtn" onclick={() => (open[a.id] = !open[a.id])}>{open[a.id] ? 'Réduire' : 'Lire la suite'}</button>{/if}

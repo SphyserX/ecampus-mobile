@@ -14,7 +14,7 @@ import { exportNotes, importNotes } from './notes.mjs';
 import { getPrefs, setPrefs, PRESETS, planReminders, refreshReminders } from './reminders.mjs';
 import { getDeposit, addFiles, removeFile, setKeep, cancelDeposit, checkDeposit, sendDeposit, resumeInterrupted, finalize, pendingIds, DepositError } from './deposit.mjs';
 import { connect } from './auth.mjs';
-import { syncScodoc, scodocStatus, semesters, bulletin, clearScodoc, credentialsState, notesAvailable } from './scodoc.mjs';
+import { syncScodoc, scodocStatus, semesters, bulletin, clearScodoc, credentialsState, notesAvailable, newCount, markSeen } from './scodoc.mjs';
 
 export const VERSION = '0.7.3';
 const nowSec = () => Math.floor(Date.now() / 1000);
@@ -76,6 +76,9 @@ export function createApi() {
     try { await syncScodoc(); return c.json({ ok: true }); } catch (e) { return err(c, 502, e.message); }
   });
 
+  // Notes affichées à l'écran : plus rien de « nouveau » (pastille de l'onglet retirée).
+  app.post('/api/grades/seen', async (c) => { await markSeen(); return c.json({ ok: true }); });
+
   // Oublie identifiant et mot de passe (natif) et le bulletin rangé ; la connexion eCampus reste.
   app.delete('/api/credentials', async (c) => {
     await rt.net.forgetCredentials();
@@ -107,6 +110,7 @@ export function createApi() {
         // Onglet Notes : identifiants gardés, et un bulletin déjà lu ou aucune lecture ratée (le site des bulletins est
         // celui de l'IUT de Vélizy : pour un étudiant d'ailleurs, la première lecture échoue et l'onglet reste caché).
         notes: await notesAvailable(),
+        notesNew: await newCount(),
       },
       sync: { ...(await lastSync()), running: await isSyncing(), background: Number(await getMeta('bg_sync_finished')) || null },
       courses,

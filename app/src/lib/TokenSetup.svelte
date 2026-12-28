@@ -1,6 +1,6 @@
 <script>
   import Sheet from './Sheet.svelte';
-  import { app, ui, followSync } from './store.svelte.js';
+  import { app, ui, followSync, loadOverview } from './store.svelte.js';
   import { askNotify } from '../../../platform/notify.mjs';
 
   let busy = $state(false);
@@ -8,9 +8,15 @@
   let asked = false;
   const expired = $derived(/invalidtoken/.test(app.data?.sync?.error ?? ''));
   const host = $derived(app.data?.setup?.site ? new URL(app.data.setup.site).host : 'eCampus');
-  // Identifiants déjà gardés : la case reste cochée à la reconnexion (décocher ne les efface pas, voir Réglages).
+  // Identifiants déjà gardés : la reconnexion les remplace par ceux tapés ; « Oublier » les efface.
   const stored = $derived(!!app.data?.setup?.creds?.stored);
   $effect(() => { if (ui.token && stored) ui.keep = true; });
+  async function forget() {
+    await fetch('/api/credentials', { method: 'DELETE' });
+    ui.keep = false;
+    await loadOverview();
+    ui.rev++;
+  }
 
   // Premier lancement sans session : la feuille s'ouvre d'elle-même, une seule fois.
   $effect(() => {
@@ -38,11 +44,17 @@
 <Sheet open={ui.token} onclose={() => (ui.token = false)} title="Connexion à eCampus">
   {#if expired}<p class="banner err flush" role="status">Ta session eCampus a expiré : reconnecte-toi pour mettre tes données à jour. Rien n'a été effacé.</p>{/if}
   <p class="hint-p">La page de connexion de <b>{host}</b> va s'ouvrir. Tu y tapes ton identifiant et ton mot de passe <b>sur le site de l'université</b>. L'appli garde le jeton d'accès renvoyé à la fin, chiffré sur ce téléphone.</p>
-  <label class="keep">
-    <span class="lb">Garder mes identifiants<span class="hint">Notes ScoDoc (IUT de Vélizy) et reconnexion automatique quand la session expire. Chiffrés sur ce téléphone, jamais envoyés ailleurs qu'à la page de connexion.</span></span>
-    <button class="switch" role="switch" aria-checked={ui.keep} aria-label="Garder mes identifiants" onclick={() => (ui.keep = !ui.keep)}></button>
-  </label>
-  {#if ui.keep && !stored}<p class="banner flush">Ce mot de passe ouvre tout ton compte universitaire. Tu pourras l'effacer à tout moment dans Réglages, Compte.</p>{/if}
+  {#if stored}
+    <div class="keep">
+      <span class="lb">Identifiants gardés<span class="hint">Ceux que tu vas taper les remplaceront. Ils servent à tes notes et à la reconnexion automatique.</span></span>
+      <button class="tbtn danger" onclick={forget}>Oublier</button>
+    </div>
+  {:else}
+    <label class="keep">
+      <span class="lb">Garder mes identifiants<span class="hint">Pour tes notes et la reconnexion automatique. Ton mot de passe universitaire, qui ouvre tout ton compte, est alors gardé chiffré sur ce téléphone. Tu peux l'effacer quand tu veux.</span></span>
+      <button class="switch" role="switch" aria-checked={ui.keep} aria-label="Garder mes identifiants" onclick={() => (ui.keep = !ui.keep)}></button>
+    </label>
+  {/if}
   {#if error}<p class="banner err flush" role="alert">{error}</p>{/if}
   <button class="btn pri block" disabled={busy} onclick={connect}>{busy ? 'Connexion en cours…' : 'Ouvrir la page de connexion'}</button>
 </Sheet>

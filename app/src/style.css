@@ -85,8 +85,8 @@ input, textarea { font: inherit; color: var(--tx); }
 .chip { flex: none; height: 40px; padding: 0 14px; border-radius: 999px; background: var(--surf); color: var(--tx); font-size: 14px; font-weight: 550; display: flex; align-items: center; gap: 8px; box-shadow: inset 0 0 0 1px var(--line); }
 .chip[aria-pressed=true] { background: var(--tx); color: var(--bg); box-shadow: none; }
 .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--c, var(--mu)); flex: none; }
-.grp { display: flex; align-items: baseline; gap: 8px; width: 100%; padding: 22px 32px 8px; font-size: 14px; font-weight: 650; color: var(--mu); text-align: left; }
-.grp .n { font-weight: 500; color: var(--mu2); }
+.grp { display: flex; align-items: baseline; gap: 8px; width: 100%; padding: 26px 28px 10px; font-size: 17px; font-weight: 700; letter-spacing: -.01em; line-height: 1.25; color: var(--tx); text-align: left; }
+.grp .n { font-size: 15px; font-weight: 550; letter-spacing: 0; color: var(--mu); }
 .grp { scroll-margin-top: calc(var(--bar) + var(--st) + 8px); }
 .grp.late { color: var(--late); }
 .grp svg { width: 18px; height: 18px; margin-left: auto; align-self: center; transition: transform .2s var(--ease); }
@@ -105,6 +105,8 @@ button.card:active { transform: scale(.985); }
 /* Marges plutôt que gap en flex : le gap flex n'existe qu'à partir de Chrome 84 (WebView d'Android 8 : 69). */
 .card > * + * { margin-top: 14px; }
 .card > .acts { margin-top: auto; padding-top: 14px; }
+/* Carte sans boutons (grand écran, fiche déjà ouverte à côté) : pas de hauteur réservée aux boutons. */
+.card.bare { min-height: 0; }
 .card .head { display: flex; align-items: flex-start; }
 .card .head > * + * { margin-left: 12px; }
 .card .nic { width: 40px; height: 40px; border-radius: 12px; background: var(--acbg); color: var(--ac); display: grid; place-items: center; flex: none; }
@@ -209,7 +211,7 @@ a.btn { text-decoration: none; display: flex; align-items: center; justify-conte
 .chipx.late { background: var(--latebg); color: var(--late); } .chipx.soon { background: var(--soonbg); color: var(--soon); } .chipx.ok { background: var(--okbg); color: var(--ok); }
 .chipx.exam { background: var(--exambg); color: var(--exam); }
 .chipx.dr { background: transparent; color: var(--soon); box-shadow: inset 0 0 0 1.5px var(--soon); }
-.sec { font-size: 15px; font-weight: 650; color: var(--tx); margin: 28px 0 10px; }
+.sec { font-size: 17px; font-weight: 700; letter-spacing: -.01em; line-height: 1.25; color: var(--tx); margin: 30px 0 10px; }
 .prose { font-size: 16px; line-height: 1.55; max-width: 66ch; overflow-wrap: anywhere; }
 .prose p { margin-bottom: 10px; } .prose li { margin-left: 20px; } .prose img { max-width: 100%; height: auto; border-radius: 8px; }
 .prose a { text-underline-offset: 3px; }
@@ -293,7 +295,7 @@ dialog.sheet.wide .sheet-head { padding: 0 20px 4px; }
 .sheet-actions { display: grid; grid-template-columns: 1fr 1.4fr; gap: 10px; margin-top: 8px; }
 
 /* ---------- Réglages ---------- */
-.setlabel { font-size: 14px; font-weight: 650; color: var(--mu); padding: 18px 32px 8px; }
+.setlabel { font-size: 17px; font-weight: 700; letter-spacing: -.01em; line-height: 1.25; color: var(--tx); padding: 22px 28px 10px; }
 .setlabel:first-of-type { padding-top: 6px; }
 .group.set { margin: 0 12px; }
 .group.set.out { margin-top: 28px; }
@@ -351,7 +353,7 @@ dialog.sheet.wide .sheet-head { padding: 0 20px 4px; }
 .grade b { font-weight: 600; }
 .grp .total { margin-left: auto; color: var(--tx); font-weight: 700; }
 .news { padding: 16px; position: relative; } .news + .news::before { content: ""; position: absolute; top: 0; left: 16px; right: 0; border-top: 1px solid var(--line); }
-.news h3 { font-size: 18px; font-weight: 650; line-height: 1.3; }
+.news h2 { font-size: 18px; font-weight: 650; line-height: 1.3; }
 .news .prose.small { color: var(--tx); font-size: 15px; }
 .meta-line { font-size: 14px; color: var(--mu); margin: 3px 0 8px; }
 .hint-p { font-size: 14px; color: var(--mu); margin: 8px 0; line-height: 1.45; }
@@ -494,7 +496,7 @@ details.mod[open] summary > svg { transform: rotate(180deg); }
 .gsum .gmain { min-width: 0; }
 .gsum .gside { text-align: right; margin-left: 16px; }
 .gsum .kind { display: block; font-size: 13px; font-weight: 650; color: var(--mu); }
-.gsum .count { display: block; margin-top: 6px; font-size: 40px; font-weight: 750; letter-spacing: -.03em; line-height: 1; color: var(--tx); }
+.gsum .count { display: block; margin-top: 6px; font-size: 32px; font-weight: 750; letter-spacing: -.03em; line-height: 1; color: var(--tx); }
 .gsum .count.rk { font-size: 26px; }
 .gsum .count small { font-size: 15px; font-weight: 650; letter-spacing: 0; color: var(--mu); margin-left: 4px; }
 .gsum .count.late { color: var(--late); } .gsum .count.soon { color: var(--soon); }
@@ -514,7 +516,21 @@ details.gmod[open] summary > svg { transform: rotate(180deg); }
 .geval .main small { display: block; font-size: 13px; color: var(--mu); margin-top: 2px; }
 .geval .when b { font-size: 15px; }
 .geval.none { display: block; font-size: 14px; color: var(--mu); }
+.geval > .chipx { background: var(--surf); color: var(--tx); }
 .empty .gact { margin-top: 12px; }
+.gsum .chipx { margin-top: 8px; }
+.when b.none { font-weight: 500; color: var(--mu); }
+/* « Nouveau » : teinte bleue comme les étiquettes DS (état, pas action). */
+.chipx.new { background: var(--acbg); color: var(--ac); }
+.item .t .chipx.new, .geval .main span .chipx.new { margin-left: 8px; vertical-align: 1px; }
+.glegend { margin: 18px 28px 0; font-size: 13px; line-height: 1.45; color: var(--mu); max-width: 60ch; }
+.badge.new { background: var(--pri); color: var(--onpri); }
+.nav b.new { background: var(--pri); color: var(--onpri); }
+/* Accueil : barre compacte collante quand le grand titre est sorti de l'écran (elle ne prend aucune place). */
+.appbar.mini { margin-bottom: calc(-1 * (var(--bar) + var(--st))); z-index: 7; box-shadow: 0 1px 0 var(--line); animation: minibar .18s ease; }
+.appbar.mini .mtitle { display: flex; align-items: baseline; gap: 10px; font-size: 19px; font-weight: 700; letter-spacing: -.015em; }
+@keyframes minibar { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .appbar.mini { animation: none; } }
 /* Case « Garder mes identifiants » de la feuille de connexion. */
 .keep { display: flex; align-items: center; gap: 14px; margin: 4px 0 12px; padding: 12px 14px; border-radius: 14px; background: var(--raise); }
 .keep .lb { flex: 1; min-width: 0; font-weight: 600; font-size: 16px; }

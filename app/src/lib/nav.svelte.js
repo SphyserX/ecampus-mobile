@@ -43,8 +43,16 @@ export function back(fallback = '#/') {
   else go(fallback, { replace: true });
 }
 
-// Bouton Retour d'Android (appelé par MainActivity) : ferme le dialogue ouvert, sinon recule dans l'appli, sinon
-// revient à l'onglet « À rendre ». Renvoie false quand il ne reste rien à faire : le natif quitte alors l'appli.
+// Niveaux intérieurs à un écran (recherche ouverte) : onBack(fermer) les déclare, la fonction rendue les retire.
+const inner = [];
+export function onBack(fn) {
+  inner.push(fn);
+  return () => { const i = inner.lastIndexOf(fn); if (i >= 0) inner.splice(i, 1); };
+}
+
+// Bouton Retour d'Android (appelé par MainActivity), un niveau à la fois : la feuille ouverte la plus récente, puis le
+// niveau intérieur de l'écran, puis l'historique de l'appli, puis l'onglet « À rendre ». Renvoie false quand il ne reste
+// rien à faire : le natif quitte alors l'appli.
 window.ecampusBack = () => {
   const open = [...document.querySelectorAll('dialog[open]')].pop();
   if (open) {
@@ -52,6 +60,7 @@ window.ecampusBack = () => {
     if (open.dispatchEvent(ev)) open.close();
     return true;
   }
+  if (inner.length) { inner.pop()(); return true; }
   if ((history.state?.i ?? 0) > 0) { history.back(); return true; }
   if (depth(route.hash) > 0) { go(route.hash.startsWith('#/courses/') ? '#/courses' : '#/', { replace: true }); return true; }
   if (route.hash !== '#/') { go('#/', { replace: true }); return true; }

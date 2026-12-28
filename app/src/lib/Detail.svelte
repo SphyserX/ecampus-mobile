@@ -105,7 +105,7 @@
       {#if noteView}
         <div class="prose note-view">{#if d.note.trim()}{@html markdown(d.note)}{:else}<span class="hint-p">Rien d'écrit pour l'instant.</span>{/if}</div>
       {:else}
-        <textarea class="note" aria-label="Notes personnelles (markdown)" placeholder="Idées, liens, ce qu'il reste à faire… (**gras**, - listes)" value={d.note} oninput={onNote}></textarea>
+        <textarea class="note" aria-label="Notes personnelles (markdown)" placeholder="Idées, liens, ce qu'il reste à faire…" value={d.note} oninput={onNote}></textarea>
       {/if}
       <p class="saved" aria-live="polite">{saved}</p>
     {/if}

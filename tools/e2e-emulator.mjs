@@ -1211,6 +1211,37 @@ const CASES = {
     p.close();
     await fetch(`${MOCK}/__grade?on=0`);
   },
+  // Touche Retour d'Android, un niveau à la fois : cours ouvert, onglet, recherche, feuille, fiche ; quitter seulement depuis
+  // « À rendre » sans rien d'ouvert.
+  async retour() {
+    console.log('== Touche Retour : un niveau à la fois');
+    const p = await launch(); await settled(p);
+    const backKey = async () => { adb('shell', 'input', 'keyevent', 'KEYCODE_BACK'); await sleep(1200); };
+    const hash = () => p.js('location.hash || "#/"');
+    await p.tap('[...document.querySelectorAll(".tabbar .tab")].find(b=>/Cours/.test(b.textContent))'); await sleep(1200);
+    await p.tap(sel('.pane-list button.item')); await sleep(1500);
+    const inCourse = await hash();
+    check(`cours ouvert (${inCourse})`, /^#\/courses\/\d+/.test(inCourse), inCourse);
+    await backKey();
+    check('Retour : liste des cours', (await hash()) === '#/courses', await hash());
+    await backKey();
+    check('Retour : onglet « À rendre »', (await hash()) === '#/', await hash());
+    await p.tap(sel('button[aria-label="Rechercher"]')); await sleep(800);
+    check('recherche ouverte', await p.until('!!document.querySelector(".searchbar")', 3000), 'fermée');
+    await backKey();
+    check('Retour : recherche fermée, on reste sur « À rendre »', !(await p.js('!!document.querySelector(".searchbar")')) && (await hash()) === '#/', await hash());
+    check('Réglages ouverts', await openSettings(p), 'feuille fermée');
+    await backKey();
+    check('Retour : feuille fermée', !(await p.js('!!document.querySelector("dialog[open]")')) && (await hash()) === '#/', await hash());
+    await p.tap(sel('.pg[data-on=true] button.item')); await sleep(1500);
+    check(`fiche ouverte (${await hash()})`, /^#\/a\/\d+/.test(await hash()), await hash());
+    await backKey();
+    check('Retour : liste « À rendre »', (await hash()) === '#/', await hash());
+    check('appli toujours au premier plan', /MainActivity/.test(topActivity()), topActivity().trim());
+    p.close();
+    await backKey();
+    check('Retour depuis « À rendre » : l\'appli se ferme', !/ecampus.*MainActivity/.test(topActivity()), topActivity().trim());
+  },
   async expire() {
     console.log('== Token expiré');
     await fetch(`${MOCK}/__rotate`);

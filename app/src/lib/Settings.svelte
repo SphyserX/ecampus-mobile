@@ -49,9 +49,11 @@
   $effect(() => { if (open) loadFiles(); });
   async function setWifi(on) { files = await (await fetch('/api/files/settings', { method: 'PUT', body: JSON.stringify({ wifiOnly: on }) })).json(); }
   const creds = $derived(app.data?.setup?.creds ?? null);
+  let confirmForget = $state(false);
   // Efface identifiant, mot de passe et bulletin ; la connexion à eCampus reste.
   async function forget() {
     await fetch('/api/credentials', { method: 'DELETE' });
+    confirmForget = false;
     ui.keep = false;
     await loadOverview();
     ui.rev++;
@@ -147,11 +149,17 @@
     <div class="setrow">
       <span class="lb">Identifiants<span class="hint" class:on={creds?.stored && !creds.blocked} class:bad={creds?.blocked}>{!creds?.stored ? 'Non gardés : pas de notes ni de reconnexion automatique' : creds.blocked ? 'Mot de passe refusé : reconnecte-toi' : `Gardés, chiffrés · ${creds.user}`}</span></span>
       {#if creds?.stored}
-        <button class="tbtn danger" onclick={forget}>Oublier</button>
+        <button class="tbtn danger" onclick={() => (confirmForget = true)}>Oublier</button>
       {:else}
         <button class="tbtn" onclick={() => { onclose?.(); ui.keep = true; ui.token = true; }}>Activer</button>
       {/if}
     </div>
+    {#if confirmForget}
+      <div class="setgroup confirm">
+        <span class="lb">Oublier tes identifiants ?<span class="hint">Ton mot de passe et tes notes sont effacés de ce téléphone. La connexion à eCampus reste, mais sans reconnexion automatique.</span></span>
+        <div class="sheet-actions"><button class="btn" onclick={() => (confirmForget = false)}>Annuler</button><button class="btn danger" onclick={forget}>Oublier</button></div>
+      </div>
+    {/if}
     <div class="setrow">
       <span class="lb">Emploi du temps<span class="hint" class:on={app.data?.setup?.ical && !app.data?.setup?.icalError} class:bad={!!app.data?.setup?.icalError}>{app.data?.setup?.icalError ? `Erreur : ${app.data.setup.icalError}` : app.data?.setup?.ical ? `Lien enregistré · ${app.data.setup.icalEvents} séances` : 'Pas de lien : agenda sans cours'}</span></span>
       <button class="tbtn" onclick={() => { onclose?.(); ui.ical = true; }}>{app.data?.setup?.ical ? 'Modifier' : 'Ajouter'}</button>

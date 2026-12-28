@@ -38,6 +38,7 @@ export async function syncScodoc(now = nowSec()) {
     await setMeta('scodoc_error', e.code || 'network');
     throw Object.assign(new Error(scodocMessage(e.code)), { code: e.code || 'network' });
   }
+  const first = (await getMeta('grades_seen')) == null;
   await rt.db.tx(async (t) => {
     for (const s of list) {
       if (!/^\d+$/.test(String(s.id))) continue;
@@ -48,6 +49,8 @@ export async function syncScodoc(now = nowSec()) {
     await t.run("INSERT INTO meta(key,value) VALUES('scodoc_synced',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", String(now));
     await t.run("INSERT INTO meta(key,value) VALUES('scodoc_error','') ON CONFLICT(key) DO UPDATE SET value=excluded.value");
   });
+  // Toute première lecture : rien n'est « nouveau » (seules les notes publiées ensuite le seront).
+  if (first) await markSeen();
   return { semestres: list.length };
 }
 
@@ -61,6 +64,31 @@ export async function scodocStatus() {
   };
 }
 
+// Notes vues sur l'écran Notes : clés « semestre/module/évaluation » des évaluations notées.
+const rows = async () => (await rt.db.all('SELECT semestre, json, synced_at FROM scodoc')).map(parseRow).filter(Boolean);
+function gradedKeys(list) {
+  const keys = [];
+  for (const r of list) {
+    for (const group of ['ressources', 'saes']) {
+      for (const [code, m] of Object.entries(r.releve?.[group] ?? {})) {
+        for (const e of m.evaluations ?? []) if (num(e.note) != null || markOf(e)) keys.push(`${r.id}/${code}/${e.id}`);
+      }
+    }
+  }
+  return keys;
+}
+async function seenKeys() {
+  try { return new Set(JSON.parse((await getMeta('grades_seen')) ?? '[]')); } catch { return new Set(); }
+}
+export async function markSeen() {
+  await setMeta('grades_seen', JSON.stringify(gradedKeys(await rows())));
+}
+export async function newCount() {
+  if ((await getMeta('grades_seen')) == null) return 0;
+  const seen = await seenKeys();
+  return gradedKeys(await rows()).filter((k) => !seen.has(k)).length;
+}
+
 export async function notesAvailable() {
   if (!(await credentialsState()).stored) return false;
   if ((await rt.db.get('SELECT COUNT(*) n FROM scodoc')).n > 0) return true;
@@ -72,6 +100,7 @@ export async function clearScodoc() {
   await rt.db.exec('DELETE FROM scodoc');
   await setMeta('scodoc_synced', '');
   await setMeta('scodoc_error', '');
+  await rt.db.run("DELETE FROM meta WHERE key = 'grades_seen'");
 }
 
 // Bulletin ScoDoc (format BUT) ramené à une forme stable pour l'interface.
@@ -81,21 +110,26 @@ const num = (v) => {
   const n = Number(String(x ?? '').replace(',', '.'));
   return x === '' || x == null || Number.isNaN(n) ? null : n;
 };
+// Note non chiffrée (« ABS », « EXC »…) ; « ~ » et « - » veulent dire pas encore de note.
+const markOf = (e) => { const raw = typeof e.note === 'object' ? e.note?.value : e.note; return num(e.note) == null && raw && raw !== '~' && raw !== '-' ? String(raw) : null; };
+const MARKS = { ABS: 'Absent', EXC: 'Excusé', ATT: 'En attente', DEM: 'Démission', DEF: 'Défaillant', NA: 'Non acquis' };
 const stats = (o) => (o && typeof o === 'object' ? { min: num(o.min), max: num(o.max), moy: num(o.moy) } : null);
 
 // « RT1R04 » devient « R1.04 » et « RT1SA01 » « SAÉ 1.01 », comme dans l'emploi du temps.
 export const displayCode = (c) => String(c).replace(/^RT(\d)R(\d+)$/, 'R$1.$2').replace(/^RT(\d)SA(\d+)$/, 'SAÉ $1.$2');
 
-export function normalizeReleve(r) {
+// `fresh(code, id)` : vrai pour une évaluation notée pas encore vue sur l'écran Notes.
+export function normalizeReleve(r, fresh = () => false) {
   if (!r || typeof r !== 'object') return null;
   const modules = (kind, src) => Object.entries(src ?? {}).map(([code, m]) => {
     const evaluations = (m.evaluations ?? []).map((e) => {
-      const raw = typeof e.note === 'object' ? e.note?.value : e.note;
+      const mark = markOf(e);
       return {
         id: e.id, description: e.description || 'Évaluation', date: e.date ?? e.date_debut ?? null,
         coef: num(e.coef), note: num(e.note), moy: num(e.note?.moy),
-        // « ABS », « EXC »… affichés tels quels ; « ~ » veut dire pas encore de note.
-        mark: num(e.note) == null && raw && raw !== '~' && raw !== '-' ? String(raw) : null,
+        // « ABS » devient « Absent », « EXC » « Excusé » ; une autre mention reste telle quelle.
+        mark: mark ? (MARKS[mark.toUpperCase()] ?? mark) : null,
+        fresh: (num(e.note) != null || !!mark) && fresh(code, e.id),
       };
     });
     // Le bulletin BUT ne donne pas de moyenne par ressource : moyenne des notes pondérée par les coefficients.
@@ -103,7 +137,7 @@ export function normalizeReleve(r) {
     const w = noted.reduce((t, e) => t + e.coef, 0);
     const own = num(m.moyenne);
     return {
-      code: displayCode(code), raw: code, kind, titre: m.titre ?? code, evaluations,
+      code: displayCode(code), raw: code, kind, titre: m.titre ?? code, evaluations, fresh: evaluations.some((e) => e.fresh),
       moyenne: own ?? (w ? Math.round((noted.reduce((t, e) => t + e.note * e.coef, 0) / w) * 100) / 100 : null),
       computed: own == null && !!w, stats: stats(m.moyenne),
     };
@@ -131,10 +165,12 @@ export async function semesters() {
 
 // Bulletin d'un semestre (le plus récent par défaut).
 export async function bulletin(id = null) {
-  const rows = (await rt.db.all('SELECT semestre, json, synced_at FROM scodoc')).map(parseRow).filter(Boolean).sort(newestFirst);
-  if (!rows.length) return null;
-  const pick = (id && rows.find((r) => r.id === String(id))) || rows[0];
-  const b = normalizeReleve(pick.releve);
+  const list = (await rows()).sort(newestFirst);
+  if (!list.length) return null;
+  const pick = (id && list.find((r) => r.id === String(id))) || list[0];
+  const tracked = (await getMeta('grades_seen')) != null;
+  const seen = await seenKeys();
+  const b = normalizeReleve(pick.releve, (code, eid) => tracked && !seen.has(`${pick.id}/${code}/${eid}`));
   if (!b) return null;
   // Titres ScoDoc abrégés (« Ini. Rés. ») : on prend le nom du cours eCampus de même code, renommage compris.
   const label = await courseLabels();

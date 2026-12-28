@@ -1,6 +1,7 @@
 <script>
   import Icon from './Icon.svelte';
   import { go } from './nav.svelte.js';
+  import { app } from './store.svelte.js';
   let { tabs, view, late = 0, progress = 0 } = $props();
   const current = $derived(Math.round(progress));
 </script>
@@ -11,6 +12,7 @@
       <span class="pill"><Icon name={current === i ? `${n.icon}-f` : n.icon} /></span>
       {n.label}
       {#if n.key === 'todo' && late}<span class="badge" aria-label={`${late} en retard`}>{late}</span>{/if}
+      {#if n.key === 'grades' && app.data?.setup?.notesNew}<span class="badge new" aria-label={`${app.data.setup.notesNew} nouvelle${app.data.setup.notesNew > 1 ? 's' : ''} note${app.data.setup.notesNew > 1 ? 's' : ''}`}>{app.data.setup.notesNew}</span>{/if}
     </button>
   {/each}
 </nav>

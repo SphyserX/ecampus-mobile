@@ -22,7 +22,7 @@
   $effect(() => { flags.pager = !wide; });
   let progress = $state(0);
 
-  const tabs = $derived(tabsFor(!!app.data?.setup?.notes));
+  const tabs = $derived(tabsFor(!!app.data?.setup && (app.data.setup.notes || !app.data.setup.creds?.stored)));
   const view = $derived(tabs.find((n) => n.key !== 'todo' && route.hash.startsWith(n.href))?.key ?? 'todo');
   const tabIndex = $derived(Math.max(0, tabs.findIndex((n) => n.key === view)));
   const routeId = $derived(Number(route.hash.match(/^#\/a\/(\d+)/)?.[1]) || null);
@@ -48,7 +48,7 @@
     <div class="brand">eCampus</div>
     {#each tabs as n}
       <button class="nav" aria-current={view === n.key ? 'page' : undefined} onclick={() => go(n.href, { replace: true })}>
-        <Icon name={view === n.key ? `${n.icon}-f` : n.icon} /><span>{n.label}</span>{#if n.key === 'todo' && late}<b>{late}</b>{/if}
+        <Icon name={view === n.key ? `${n.icon}-f` : n.icon} /><span>{n.label}</span>{#if n.key === 'todo' && late}<b>{late}</b>{/if}{#if n.key === 'grades' && app.data?.setup?.notesNew}<b class="new">{app.data.setup.notesNew}</b>{/if}
       </button>
     {/each}
     <div class="spacer"></div>

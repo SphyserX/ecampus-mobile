@@ -735,6 +735,21 @@ test('notes : identifiants gardés à la connexion, bulletin rangé sans état c
   assert.equal(m.moyenne, 14);
   assert.equal(m.computed, true);
   assert.deepEqual(g.semesters.map((x) => x.id), ['101']);
+  assert.ok(!g.bulletin.modules.some((x) => x.fresh), 'première lecture : rien de nouveau');
+  assert.equal(g.bulletin.modules.find((x) => x.raw === 'R102').evaluations[0].mark, 'Absent');
+});
+
+test('notes : une note publiée ensuite est « nouvelle » jusqu\'à ce que l\'écran Notes soit vu', async () => {
+  await send('/api/token/login', { keep: true });
+  await startSync('test');
+  await mock.handle(new Request(`${SITE}/__grade?on=1`));
+  await send('/api/grades/sync');
+  assert.equal((await get('/api/overview')).setup.notesNew, 1);
+  const m = (await get('/api/grades')).bulletin.modules.find((x) => x.raw === 'R101');
+  assert.equal(m.fresh, true);
+  assert.deepEqual(m.evaluations.map((e) => e.fresh), [false, true]);
+  await send('/api/grades/seen');
+  assert.equal((await get('/api/overview')).setup.notesNew, 0);
 });
 
 test('notes : mot de passe changé, refus signalé et plus aucun envoi', async () => {
