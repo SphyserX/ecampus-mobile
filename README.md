@@ -1,5 +1,7 @@
 # eCampus mobile
 
+[![Tests](https://github.com/SphyserX/ecampus-mobile/actions/workflows/tests.yml/badge.svg)](https://github.com/SphyserX/ecampus-mobile/actions/workflows/tests.yml)
+
 **Tes devoirs, tes cours, ton agenda et tes notes eCampus sur ton téléphone Android, même sans réseau.**
 
 L'appli lit eCampus (le Moodle de l'université Paris-Saclay) directement depuis ton téléphone. Pas de serveur à installer, pas de compte à créer : tu te connectes avec tes identifiants de l'université, et tes données restent chez toi.
@@ -112,7 +114,7 @@ bash tools/mock.sh              # lance le faux eCampus (identifiants : etudiant
 
 L'APK de test s'installe à côté de la vraie appli. Il cherche le faux eCampus à l'adresse `10.0.2.2:8788`, celle de ton ordinateur vu depuis un émulateur Android.
 
-Une correction ou une idée ? Ouvre d'abord un ticket. Une demande de fusion doit passer `npm test`, et ne contenir aucune donnée personnelle.
+Une correction ou une idée ? Ouvre d'abord un ticket. Une demande de fusion doit passer les tests, lancés automatiquement par GitHub, et ne contenir aucune donnée personnelle.
 
 ## Licence
 
