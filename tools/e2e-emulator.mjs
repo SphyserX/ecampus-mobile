@@ -1201,11 +1201,15 @@ const CASES = {
     p = await launch(5000);
     check('Réglages ouverts', await openSettings(p), 'feuille fermée');
     check('« Oublier » touché', await p.tap(button('/^Oublier$/')), 'absent');
+    await sleep(600);
+    check('« Oublier » confirmé', await p.tap('document.querySelector(".setgroup.confirm .btn.danger")'), 'confirmation absente');
     o = null;
     for (let i = 0; i < 10; i++) { await sleep(500); o = await p.js('fetch("/api/grades").then(r=>r.json()).then(g=>({on:g.status.configured,b:!!g.bulletin}))'); if (!o.on) break; }
     check(`identifiants et bulletin effacés (${JSON.stringify(o)})`, o.on === false && o.b === false, JSON.stringify(o));
-    const tabs = await p.js('[...document.querySelectorAll(".tabbar .tab")].map(b=>b.textContent.trim())');
-    check(`onglet « Notes » retiré (${tabs.join(', ')})`, !tabs.some((t) => /Notes/.test(t)), tabs.join(', '));
+    // L'onglet reste, sur l'écran « Notes non activées » qui propose de les réactiver.
+    p.js('document.querySelector("dialog[open]")?.close()');
+    await p.tap('[...document.querySelectorAll(".tabbar .tab")].find(b=>/Notes/.test(b.textContent))');
+    check('onglet « Notes » : écran d\'activation', await p.until('[...document.querySelectorAll(".empty b")].some(b=>/Notes non activées/.test(b.textContent))', 5000), 'absent');
     p.close();
     await fetch(`${MOCK}/__grade?on=0`);
   },
@@ -1226,7 +1230,9 @@ const CASES = {
     check('Retour : onglet « À rendre »', (await hash()) === '#/', await hash());
     await p.tap(sel('button[aria-label="Rechercher"]')); await sleep(800);
     check('recherche ouverte', await p.until('!!document.querySelector(".searchbar")', 3000), 'fermée');
+    // Clavier ouvert dans le champ : le premier Retour le ferme (comportement d'Android), le suivant ferme la recherche.
     await backKey();
+    if (await p.js('!!document.querySelector(".searchbar")')) await backKey();
     check('Retour : recherche fermée, on reste sur « À rendre »', !(await p.js('!!document.querySelector(".searchbar")')) && (await hash()) === '#/', await hash());
     check('Réglages ouverts', await openSettings(p), 'feuille fermée');
     await backKey();
