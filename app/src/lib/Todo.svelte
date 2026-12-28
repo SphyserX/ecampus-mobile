@@ -1,7 +1,7 @@
 <script>
   import Icon from './Icon.svelte';
   import SettingsButton from './SettingsButton.svelte';
-  import { app, ui, startSync } from './store.svelte.js';
+  import { app, ui, startSync, syncShown } from './store.svelte.js';
   import { route, go, onBack } from './nav.svelte.js';
   import { pull } from './pull.js';
   import { update } from './update.svelte.js';
@@ -76,12 +76,12 @@
   const openSearch = () => { mainEl?.scrollTo({ top: 0 }); searching = true; };
   const closeSearch = () => { searching = false; query = ''; course = 0; };
   const tokenExpired = $derived(/invalidtoken/.test(app.data?.sync.error ?? ''));
-  const syncing = $derived(!!app.data?.sync.running);
+  const syncing = $derived(syncShown());
   const today = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', weekday: 'long', day: 'numeric', month: 'long' });
   const fresh = $derived.by(() => {
     const s = app.data?.sync;
     if (!s) return '';
-    if (s.running) return 'synchro…';
+    if (syncing) return 'synchro…';
     if (s.error) return 'hors ligne';
     if (!s.finished) return 'jamais synchronisé';
     const m = Math.round((app.now - s.finished) / 60);

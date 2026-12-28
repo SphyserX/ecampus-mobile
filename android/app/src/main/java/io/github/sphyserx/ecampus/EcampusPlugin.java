@@ -143,7 +143,7 @@ public class EcampusPlugin extends Plugin {
                 r.put("semestres", Scodoc.fetch(getContext()));
                 call.resolve(r);
             } catch (Scodoc.Failure f) {
-                call.reject("Bulletin indisponible.", f.code);
+                call.reject(f.detail == null ? "Bulletin indisponible." : f.detail, f.code);
             }
         });
     }
@@ -239,6 +239,8 @@ public class EcampusPlugin extends Plugin {
                         conn.setConnectTimeout(Math.min(left, 10000));
                         conn.setReadTimeout(left);
                         conn.setInstanceFollowRedirects(false);
+                        conn.setRequestProperty("User-Agent", "ecampus-mobile");
+                        conn.setRequestProperty("Accept", "*/*");
                         int status = conn.getResponseCode();
                         String loc = conn.getHeaderField("Location");
                         if (status >= 300 && status < 400 && loc != null) { url = new URL(new URL(url), loc).toString(); continue; }
@@ -260,8 +262,12 @@ public class EcampusPlugin extends Plugin {
             } catch (SSLException e) {
                 // Certificat refusé (chaîne incomplète, nom ou date invalides) : pas une panne de réseau.
                 call.reject("Certificat du site refusé.", "tls");
+            } catch (java.net.UnknownHostException e) {
+                // Nom introuvable : DNS du réseau ou d'un VPN, pas une panne du site.
+                call.reject("UnknownHostException", "dns");
             } catch (Exception e) {
-                call.reject(expired.get() ? "Délai dépassé." : "Réseau indisponible.", expired.get() ? "timeout" : "network");
+                // Message : nom de la classe de l'exception seulement (diagnostic), jamais son texte qui peut citer l'adresse.
+                call.reject(expired.get() ? "Délai dépassé." : e.getClass().getSimpleName(), expired.get() ? "timeout" : "network");
             }
         });
     }

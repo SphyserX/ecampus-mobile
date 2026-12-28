@@ -11,7 +11,7 @@
   import Settings from './lib/Settings.svelte';
   import TokenSetup from './lib/TokenSetup.svelte';
   import IcalSheet from './lib/IcalSheet.svelte';
-  import { app, loadOverview, startSync, ui } from './lib/store.svelte.js';
+  import { app, loadOverview, startSync, syncShown, ui } from './lib/store.svelte.js';
   import { tabsFor, route, go, flags } from './lib/nav.svelte.js';
 
   loadOverview();
@@ -22,7 +22,7 @@
   $effect(() => { flags.pager = !wide; });
   let progress = $state(0);
 
-  const tabs = $derived(tabsFor(!!app.data?.setup && (app.data.setup.notes || !app.data.setup.creds?.stored)));
+  const tabs = $derived(tabsFor(true));
   const view = $derived(tabs.find((n) => n.key !== 'todo' && route.hash.startsWith(n.href))?.key ?? 'todo');
   const tabIndex = $derived(Math.max(0, tabs.findIndex((n) => n.key === view)));
   const routeId = $derived(Number(route.hash.match(/^#\/a\/(\d+)/)?.[1]) || null);
@@ -35,7 +35,7 @@
   const syncLabel = $derived.by(() => {
     const s = app.data?.sync;
     if (!s) return 'Chargement…';
-    if (s.running) return 'Synchronisation…';
+    if (syncShown()) return 'Synchronisation…';
     if (s.error) return 'Synchro en échec';
     if (!s.finished) return 'Jamais synchronisé';
     const m = Math.round((app.now - s.finished) / 60);
@@ -52,7 +52,7 @@
       </button>
     {/each}
     <div class="spacer"></div>
-    <button class="syncline" onclick={startSync} aria-label="Actualiser"><i class:run={app.data?.sync.running} class:err={app.data?.sync.error}></i><span>{syncLabel}</span></button>
+    <button class="syncline" onclick={startSync} aria-label="Actualiser"><i class:run={syncShown()} class:err={app.data?.sync.error}></i><span>{syncLabel}</span></button>
     <button class="nav" onclick={() => (ui.settings = true)}><Icon name="gear" /><span>Réglages</span></button>
   </nav>
 

@@ -60,9 +60,9 @@ export const capacitorNet = {
   credentials: () => Native.credentials(),
   forgetCredentials: () => Native.forgetCredentials(),
   // Bulletin ScoDoc lu par le natif, notes seules : { semestres: [{ id, semestre, releve }] }.
-  async scodoc() { try { return await Native.scodoc(); } catch (e) { throw coded(e); } },
+  async scodoc() { try { return await Native.scodoc(); } catch (e) { throw Object.assign(coded(e), { detail: e.message }); } },
   async get(url, { timeoutMs }) {
-    try { return await Native.get({ url, timeoutMs }); } catch (e) { throw Object.assign(new Error(e.code || 'network'), { code: e.code || 'network' }); }
+    try { return await Native.get({ url, timeoutMs }); } catch (e) { throw Object.assign(new Error(e.code || 'network'), { code: e.code || 'network', detail: e.message }); }
   },
   async ws(site, wsfunction, params, { timeoutMs }) {
     try {

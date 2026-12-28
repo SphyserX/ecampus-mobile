@@ -10,8 +10,10 @@ export const ICAL_TIMEOUT_MS = 20000;
 export async function download(url) {
   let res;
   try { res = await rt.net.get(url, { timeoutMs: ICAL_TIMEOUT_MS }); } catch (e) {
-    const why = { timeout: 'délai dépassé', site: 'adresse refusée (https seulement)', tls: 'certificat du site refusé (incomplet ou invalide)' }[e.code];
-    throw new Error(`iCal : ${why ?? 'réseau'}`);
+    const why = { timeout: 'délai dépassé', site: 'adresse refusée (https seulement)', tls: 'certificat du site refusé (incomplet ou invalide)',
+      dns: 'adresse du serveur introuvable depuis ce téléphone (VPN ou DNS filtrant ?)' }[e.code];
+    const detail = /^[A-Z][A-Za-z]{2,60}$/.test(e.detail ?? '') ? ` (${e.detail})` : '';
+    throw new Error(`iCal : ${why ?? 'serveur injoignable depuis ce téléphone (VPN ou réseau filtré ?)'}${detail}`);
   }
   rt.calls++;
   // 5xx : le serveur d'emploi du temps est en panne, le lien n'est pas en cause.

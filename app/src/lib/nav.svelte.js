@@ -9,7 +9,7 @@ export const NAV = [
   { key: 'grades', href: '#/grades', icon: 'grade', label: 'Notes' },
   { key: 'news', href: '#/news', icon: 'bell', label: 'Annonces' },
 ];
-// Onglets affichés : Notes seulement quand les identifiants sont gardés (bulletin ScoDoc lisible).
+// Onglets affichés ; `grades` faux retire l'onglet Notes.
 export const tabsFor = (grades) => NAV.filter((n) => n.key !== 'grades' || grades);
 
 export const route = $state({ hash: location.hash || '#/' });

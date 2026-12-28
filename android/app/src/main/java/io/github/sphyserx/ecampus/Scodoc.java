@@ -7,6 +7,7 @@ import java.io.OutputStream;
 import java.io.UnsupportedEncodingException;
 import java.net.HttpURLConnection;
 import java.net.SocketTimeoutException;
+import java.net.UnknownHostException;
 import java.net.URL;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
@@ -25,17 +26,24 @@ import org.json.JSONTokener;
  * Utilisé par le plugin (appli ouverte) et par SyncWorker (appli fermée). Seules les notes sortent d'ici : l'état civil du
  * relevé (INE, NIP, naissance, courriels) est retiré avant de rendre quoi que ce soit.
  *
- * Le mot de passe ne part que vers une page HTTPS (HTTP permis dans l'APK de test) dont l'hôte est celui retenu après la
- * première connexion réussie, ou, la première fois, l'hôte où il a été tapé ou un hôte du même domaine. Un refus du CAS
- * bloque tout nouvel envoi jusqu'à de nouveaux identifiants. Aucune erreur ne contient d'adresse ni de corps de réponse.
+ * Le mot de passe ne part que vers une page HTTPS (HTTP permis dans l'APK de test) dont l'hôte est le CAS du site des
+ * bulletins fixé à la construction (BuildConfig.SCODOC_CAS) ou l'hôte où il a été tapé. Un refus du CAS bloque tout nouvel
+ * envoi jusqu'à de nouveaux identifiants. Aucune erreur ne contient d'adresse ni de corps de réponse.
  */
 final class Scodoc {
     static final class Failure extends Exception {
         final String code;
+        /** Nom de la classe de l'exception d'origine (diagnostic affiché), jamais son message : il peut citer une adresse. */
+        final String detail;
 
         Failure(String code) {
+            this(code, null);
+        }
+
+        Failure(String code, Throwable cause) {
             super(code);
             this.code = code;
+            this.detail = cause == null ? null : cause.getClass().getSimpleName();
         }
     }
 
@@ -89,6 +97,9 @@ final class Scodoc {
                 conn.setConnectTimeout(10000);
                 conn.setReadTimeout(TIMEOUT_MS);
                 conn.setInstanceFollowRedirects(false);
+                // Même en-têtes que la version web (ecampus-open), dont les appels à ces serveurs passent.
+                conn.setRequestProperty("User-Agent", "ecampus-mobile");
+                conn.setRequestProperty("Accept", "*/*");
                 String ck = cookies(u);
                 if (ck != null) conn.setRequestProperty("Cookie", ck);
                 if (form != null) {
@@ -110,11 +121,13 @@ final class Scodoc {
             } catch (Failure f) {
                 throw f;
             } catch (SocketTimeoutException e) {
-                throw new Failure("timeout");
+                throw new Failure("timeout", e);
+            } catch (UnknownHostException e) {
+                throw new Failure("dns", e);
             } catch (SSLException e) {
-                throw new Failure("tls");
+                throw new Failure("tls", e);
             } catch (Exception e) {
-                throw new Failure("network");
+                throw new Failure("network", e);
             } finally {
                 if (conn != null) conn.disconnect();
             }
@@ -132,9 +145,9 @@ final class Scodoc {
             } catch (Failure f) {
                 throw f;
             } catch (Exception e) {
-                throw new Failure("network");
+                throw new Failure("network", e);
             }
-            throw new Failure("network");
+            throw new Failure("network", new IllegalStateException("redirections"));
         }
     }
 
@@ -160,14 +173,6 @@ final class Scodoc {
         } catch (UnsupportedEncodingException e) {
             throw new IllegalStateException(e);
         }
-    }
-
-    /** Domaine sans le premier niveau (cas.uvsq.fr et idp.uvsq.fr partagent uvsq.fr), port retiré. */
-    private static String domain(String authority) {
-        String host = authority.replaceAll(":\\d+$", "");
-        String[] parts = host.split("\\.");
-        if (parts.length < 2 || host.matches("[0-9.]+")) return host;
-        return parts[parts.length - 2] + "." + parts[parts.length - 1];
     }
 
     private static final Pattern EXECUTION = Pattern.compile("name=\"execution\"\\s+value=\"([^\"]+)\"");
@@ -210,10 +215,8 @@ final class Scodoc {
             throw new Failure("format");
         }
         checkScheme(target);
-        String known = Credentials.scodocHost(c);
         String auth = target.getAuthority();
-        boolean allowed = known != null ? known.equals(auth) : (creds.host.equals(auth) || domain(creds.host).equals(domain(auth)));
-        if (!allowed) throw new Failure("host");
+        if (!BuildConfig.SCODOC_CAS.equals(auth) && !creds.host.equals(auth)) throw new Failure("host");
         String body = "username=" + enc(creds.user) + "&password=" + enc(creds.password) + "&execution=" + enc(ex.group(1))
             + "&_eventId=submit&geolocation=";
         Resp res = s.request(target, body);
@@ -223,7 +226,6 @@ final class Scodoc {
             throw new Failure("cas");
         }
         s.follow(res.location);
-        if (known == null) Credentials.setScodocHost(c, auth);
         return s;
     }
 
@@ -263,7 +265,7 @@ final class Scodoc {
 
     /**
      * Tous les semestres de l'étudiant : [{ id, semestre: { titre, dates… }, releve: notes seules }].
-     * Codes d'échec : nocreds, blocked, refused, host, cas, format, scodoc, network, timeout, tls.
+     * Codes d'échec : nocreds, blocked, refused, host, cas, format, scodoc, network, dns, timeout, tls.
      */
     static synchronized JSONArray fetch(Context c) throws Failure {
         if (Credentials.blocked(c)) throw new Failure("blocked");
@@ -289,7 +291,7 @@ final class Scodoc {
             throw f;
         } catch (Exception e) {
             cached = null;
-            throw new Failure("format");
+            throw new Failure("format", e);
         }
     }
 

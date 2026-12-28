@@ -17,7 +17,7 @@ import javax.crypto.spec.GCMParameterSpec;
  * Identifiant et mot de passe de l'établissement, gardés seulement si l'utilisateur coche « Garder mes identifiants » à la
  * connexion. Chiffrés en AES-GCM avec une clé de l'Android Keystore (distincte de celle du jeton), dans des préférences
  * privées exclues des sauvegardes. Ils servent au bulletin ScoDoc et à la reconnexion automatique, et ne sont envoyés qu'à
- * l'hôte où ils ont été tapés (`host`) ou à l'hôte de connexion du site des bulletins retenu après un premier succès.
+ * l'hôte où ils ont été tapés (`host`) ou au CAS du site des bulletins fixé à la construction (voir Scodoc).
  * Le mot de passe ne passe jamais par le JS et n'est jamais journalisé.
  */
 final class Credentials {
@@ -74,7 +74,7 @@ final class Credentials {
 
     /**
      * Nouveaux identifiants, tapés sur `host`. `idp` : adresse eCampus du choix de l'établissement (rejouée à la reconnexion),
-     * ou null. Le blocage après un refus et l'hôte ScoDoc retenu sont effacés : ce sont peut-être d'autres identifiants.
+     * ou null. Le blocage après un refus est effacé : ce sont peut-être d'autres identifiants.
      */
     @SuppressLint("ApplySharedPref")
     static synchronized void save(Context c, String user, String password, String host, String idp) throws Exception {
@@ -82,8 +82,7 @@ final class Credentials {
             .putString("user", seal(user))
             .putString("password", seal(password))
             .putString("host", host)
-            .remove("blocked")
-            .remove("scodoc_host");
+            .remove("blocked");
         if (idp != null) e.putString("idp", idp); else e.remove("idp");
         if (!e.commit()) throw new IllegalStateException("écriture refusée");
     }
@@ -124,15 +123,6 @@ final class Credentials {
     @SuppressLint("ApplySharedPref")
     static synchronized void block(Context c) {
         prefs(c).edit().putBoolean("blocked", true).commit();
-    }
-
-    static synchronized String scodocHost(Context c) {
-        return prefs(c).getString("scodoc_host", null);
-    }
-
-    @SuppressLint("ApplySharedPref")
-    static synchronized void setScodocHost(Context c, String host) {
-        prefs(c).edit().putString("scodoc_host", host).commit();
     }
 
     @SuppressLint("ApplySharedPref") // écriture immédiate : le mot de passe doit avoir disparu du disque avant la suite

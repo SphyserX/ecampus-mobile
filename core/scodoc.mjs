@@ -12,15 +12,19 @@ const MESSAGES = {
   nocreds: 'Identifiants non gardés : reconnecte-toi en cochant « Garder mes identifiants ».',
   blocked: 'Mot de passe refusé : reconnecte-toi pour le mettre à jour.',
   refused: 'Mot de passe refusé : reconnecte-toi pour le mettre à jour.',
-  host: 'La page de connexion du site des bulletins a changé d’adresse : mot de passe non envoyé.',
+  host: 'Le site des bulletins renvoie vers une page de connexion inconnue de l’appli : mot de passe non envoyé. Une mise à jour de l’appli est nécessaire.',
   cas: 'Connexion au site des bulletins refusée, réessaie plus tard.',
   format: 'Réponse inattendue du site des bulletins.',
   scodoc: 'Le site des bulletins signale une erreur.',
-  network: 'Site des bulletins injoignable.',
+  network: 'Site des bulletins injoignable depuis ce téléphone (VPN ou réseau qui filtre les sites de l’UVSQ ?).',
+  dns: 'Adresse du site des bulletins introuvable depuis ce téléphone (VPN, DNS filtrant ou réseau sans Internet ?).',
   timeout: 'Site des bulletins trop lent, réessaie plus tard.',
   tls: 'Certificat du site des bulletins refusé.',
 };
 export const scodocMessage = (code) => MESSAGES[code] ?? MESSAGES.format;
+const detailOf = (e) => (/^[A-Z][A-Za-z]{2,60}$/.test(e?.detail ?? '') ? e.detail : '');
+// meta scodoc_error : « code » ou « code:NomDeLException ».
+const messageOf = (stored) => { const [code, detail] = String(stored).split(':'); return `${scodocMessage(code)}${detail ? ` (${detail})` : ''}`; };
 
 // État des identifiants gardés (natif) : { stored, blocked, user }.
 export async function credentialsState() {
@@ -35,8 +39,10 @@ export async function syncScodoc(now = nowSec()) {
   try {
     list = (await rt.net.scodoc()).semestres ?? [];
   } catch (e) {
-    await setMeta('scodoc_error', e.code || 'network');
-    throw Object.assign(new Error(scodocMessage(e.code)), { code: e.code || 'network' });
+    const code = e.code || 'network';
+    const stored = detailOf(e) ? `${code}:${detailOf(e)}` : code;
+    await setMeta('scodoc_error', stored);
+    throw Object.assign(new Error(messageOf(stored)), { code });
   }
   const first = (await getMeta('grades_seen')) == null;
   await rt.db.tx(async (t) => {
@@ -60,7 +66,7 @@ export async function scodocStatus() {
   return {
     configured: !!creds.stored, blocked: !!creds.blocked, user: creds.user ?? null,
     synced: Number(await getMeta('scodoc_synced')) || null,
-    error: creds.blocked ? MESSAGES.blocked : error ? scodocMessage(error) : null,
+    error: creds.blocked ? MESSAGES.blocked : error ? messageOf(error) : null,
   };
 }
 

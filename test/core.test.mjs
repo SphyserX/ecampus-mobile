@@ -711,6 +711,18 @@ test('agenda : une échéance passée dont le devoir est inconnu (cours terminé
   }
 });
 
+test('notes : la panne réseau affiche le nom de l\'exception, jamais un texte quelconque du natif', async () => {
+  await send('/api/token/login', { keep: true });
+  const real = rt.net.scodoc;
+  rt.net.scodoc = async () => { throw Object.assign(new Error('x'), { code: 'network', detail: 'ConnectException' }); };
+  await send('/api/grades/sync');
+  assert.match((await get('/api/grades')).status.error, /injoignable.*\(ConnectException\)$/);
+  rt.net.scodoc = async () => { throw Object.assign(new Error('x'), { code: 'network', detail: 'https://site/?ticket=ST-1' }); };
+  await send('/api/grades/sync');
+  assert.doesNotMatch((await get('/api/grades')).status.error, /ticket|https/);
+  rt.net.scodoc = real;
+});
+
 test('migration 5 : table du bulletin recréée, données gardées', async () => {
   const db = createDb(nodeDriver());
   for (const q of SCHEMA) await db.exec(q);

@@ -4,7 +4,11 @@ export const app = $state({
   loading: true,
   offline: false,
   now: Math.floor(Date.now() / 1000),
+  // Synchro demandée à la main (tirer, « Actualiser ») : seule celle-ci se montre ; celle de l'ouverture reste discrète.
+  manual: false,
 });
+// Synchro en cours à montrer à l'écran.
+export const syncShown = () => !!app.data?.sync.running && app.manual;
 
 async function readOverview() {
   try {
@@ -32,8 +36,11 @@ export function loadOverview() {
 }
 
 export async function startSync() {
-  await fetch('/api/sync', { method: 'POST' }).catch(() => {});
-  await followSync();
+  app.manual = true;
+  try {
+    await fetch('/api/sync', { method: 'POST' }).catch(() => {});
+    await followSync();
+  } finally { app.manual = false; }
 }
 export async function followSync() {
   await loadOverview();
