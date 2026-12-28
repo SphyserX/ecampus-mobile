@@ -40,10 +40,26 @@ export function back(fallback = '#/') {
   else go(fallback, { replace: true });
 }
 
+// Bouton Retour d'Android (appelé par MainActivity) : ferme le dialogue ouvert, sinon recule dans l'appli, sinon
+// revient à l'onglet « À rendre ». Renvoie false quand il ne reste rien à faire : le natif quitte alors l'appli.
+window.ecampusBack = () => {
+  const open = [...document.querySelectorAll('dialog[open]')].pop();
+  if (open) {
+    const ev = new Event('cancel', { cancelable: true });
+    if (open.dispatchEvent(ev)) open.close();
+    return true;
+  }
+  if ((history.state?.i ?? 0) > 0) { history.back(); return true; }
+  if (depth(route.hash) > 0) { go(route.hash.startsWith('#/courses/') ? '#/courses' : '#/', { replace: true }); return true; }
+  if (route.hash !== '#/') { go('#/', { replace: true }); return true; }
+  return false;
+};
+
 // popstate arrive avant hashchange : la route ne change que dans la transition, sinon l'image de départ serait déjà la nouvelle page.
 let popping = null;
 addEventListener('popstate', () => {
   const next = location.hash || '#/';
+  depthCounter = history.state?.i ?? 0;
   popping = next;
   transition(next, () => { route.hash = next; popping = null; });
 });

@@ -4,6 +4,7 @@ import android.content.Intent;
 import android.os.Bundle;
 import android.webkit.WebView;
 import androidx.activity.EdgeToEdge;
+import androidx.activity.OnBackPressedCallback;
 import com.getcapacitor.BridgeActivity;
 import org.json.JSONObject;
 
@@ -26,6 +27,21 @@ public class MainActivity extends BridgeActivity {
         Reminders.INSTANCE.arm(this);
         SyncWorker.Companion.schedule(this, null);
         openRoute(getIntent());
+        // Retour : la page traite d'abord (feuille ouverte, écran de détail, autre onglet) ; sinon comportement d'Android.
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                WebView web = getBridge() == null ? null : getBridge().getWebView();
+                if (web == null) { leave(); return; }
+                web.evaluateJavascript("typeof ecampusBack === 'function' && ecampusBack()", (r) -> { if (!"true".equals(r)) leave(); });
+            }
+
+            private void leave() {
+                setEnabled(false);
+                getOnBackPressedDispatcher().onBackPressed();
+                setEnabled(true);
+            }
+        });
     }
 
     @Override

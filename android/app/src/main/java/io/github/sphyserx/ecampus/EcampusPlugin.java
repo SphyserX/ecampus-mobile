@@ -17,6 +17,8 @@ import android.provider.Settings;
 import android.webkit.MimeTypeMap;
 import androidx.activity.result.ActivityResult;
 import androidx.core.content.FileProvider;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
@@ -61,6 +63,19 @@ public class EcampusPlugin extends Plugin {
     private static final int MAX_BODY = 32 * 1024 * 1024;
     private final ExecutorService pool = Executors.newFixedThreadPool(3);
     private final ScheduledExecutorService watchdog = Executors.newSingleThreadScheduledExecutor();
+
+    /** Icônes des barres système accordées au thème de l'appli (forcé clair ou sombre, différent de celui du téléphone). */
+    @PluginMethod
+    public void setBars(PluginCall call) {
+        boolean dark = Boolean.TRUE.equals(call.getBoolean("dark", false));
+        Activity a = getActivity();
+        a.runOnUiThread(() -> {
+            WindowInsetsControllerCompat c = WindowCompat.getInsetsController(a.getWindow(), a.getWindow().getDecorView());
+            c.setAppearanceLightStatusBars(!dark);
+            c.setAppearanceLightNavigationBars(!dark);
+            call.resolve();
+        });
+    }
 
     @PluginMethod
     public void login(PluginCall call) {
