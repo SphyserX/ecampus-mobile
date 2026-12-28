@@ -108,6 +108,6 @@ Testé sur émulateur (faux eCampus) et contre un vrai Moodle 4.5 de test, jamai
 L'APK est signé avec la même clé à chaque fois : il s'installe par-dessus l'ancien, sans rien perdre.
 Avec le câble et le tunnel : je l'installe moi-même. Sinon : release publique sur GitHub, ou « Mise à jour de l'appli »
 dans les Réglages.
-Version actuelle : **0.7.2**, https://github.com/SphyserX/ecampus-mobile/releases/tag/v0.7.2 (sans compte :
-télécharge `ecampus-0.7.2.apk` sur le téléphone, ouvre-le, autorise l'installation depuis le navigateur ou les Fichiers).
+Version actuelle : **0.7.3**, https://github.com/SphyserX/ecampus-mobile/releases/tag/v0.7.3 (sans compte :
+télécharge `ecampus-0.7.3.apk` sur le téléphone, ouvre-le, autorise l'installation depuis le navigateur ou les Fichiers).
 - [ ] L'APK s'installe par-dessus la 0.1.0 sans perdre la connexion ni les devoirs
