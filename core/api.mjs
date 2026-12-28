@@ -16,7 +16,7 @@ import { getDeposit, addFiles, removeFile, setKeep, cancelDeposit, checkDeposit,
 import { connect } from './auth.mjs';
 import { syncScodoc, scodocStatus, semesters, bulletin, clearScodoc, credentialsState, notesAvailable, newCount, markSeen } from './scodoc.mjs';
 
-export const VERSION = '0.7.3';
+export const VERSION = '0.8.0';
 const nowSec = () => Math.floor(Date.now() / 1000);
 const err = (c, status, error) => c.json({ error }, status);
 const body = async (c) => { try { return (await c.req.json()) ?? {}; } catch { return {}; } };

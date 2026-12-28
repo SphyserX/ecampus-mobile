@@ -104,7 +104,13 @@ Testé sur émulateur (faux eCampus) et contre un vrai Moodle 4.5 de test, jamai
 - [ ] Emploi du temps fictif (tant que le tien est en panne) : Réglages → « Emploi du temps », colle
   `https://raw.githubusercontent.com/SphyserX/ecampus-mobile/main/mock/emploi-du-temps-fictif.ics`
 
-## Notes ScoDoc et reconnexion automatique
+## 0.8.0 : notes ScoDoc, reconnexion automatique, interface revue
+- [ ] Agenda : plus d'échéance « en retard » d'un cours terminé (les deux de décembre ont disparu)
+- [ ] Touche Retour : recule d'un niveau (feuille, recherche, fiche, onglet) et ne quitte l'appli que depuis « À rendre »
+- [ ] Accueil : en descendant, la barre « À rendre » reste en haut avec la recherche et les réglages
+- [ ] Titres de section (« Cette semaine », « Consignes »…) nettement plus marqués que les lignes
+
+### Notes ScoDoc et reconnexion automatique
 - [ ] Réglages, Compte, « Identifiants » → « Activer » : la feuille de connexion s'ouvre case « Garder mes identifiants » cochée
 - [ ] Connexion sur la vraie page : Réglages affiche « Gardés, chiffrés · ton identifiant », l'onglet **Notes** apparaît
 - [ ] Onglet Notes : moyenne générale, compétences, ressources et SAÉ comme sur le site des bulletins ; une ressource se déplie
