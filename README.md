@@ -17,7 +17,9 @@ L'appli lit eCampus (le Moodle de l'université Paris-Saclay) directement depuis
 
 **[Télécharger la dernière version (.apk)](https://github.com/SphyserX/ecampus-mobile/releases/latest)**
 
-> **Projet non officiel.** Il n'est lié ni à l'UVSQ, ni à l'université Paris-Saclay, ni à Moodle. Il utilise l'accès que Moodle prévoit pour son application mobile. Tu l'utilises sous ta responsabilité, dans le respect du règlement de ton établissement.
+> **Appli non officielle, non affiliée** à l'UVSQ, à l'université Paris-Saclay ni à Moodle. Tu l'utilises sous ta responsabilité, dans le respect du règlement de ton établissement.
+>
+> **Elle peut cesser de marcher à tout moment**, en partie ou complètement, si eCampus, la page de connexion ou le site des notes change. Pour un rendu important, vérifie toujours sur eCampus.
 
 ## Ce que fait l'appli
 
@@ -42,18 +44,13 @@ Il te faut un téléphone ou une tablette sous **Android 8 ou plus récent**. Il
 
 **Mises à jour :** l'appli te prévient quand une nouvelle version sort. Tu peux aussi chercher toi-même dans **Réglages → Mise à jour**. Android te demande toujours confirmation avant d'installer.
 
-## Garder mes identifiants : oui ou non ?
+## Pourquoi garder mes identifiants ?
 
-À la connexion, une option propose de garder tes identifiants. Elle est désactivée par défaut.
+Le site des notes demande de se reconnecter à chaque fois. Pour afficher ton bulletin et te prévenir d'une nouvelle note, l'appli doit donc garder ton identifiant et ton mot de passe. Elle s'en sert aussi pour te reconnecter à eCampus quand ta session expire.
 
-| | Option désactivée | Option activée |
-|---|---|---|
-| Devoirs, cours, agenda, dépôts | oui | oui |
-| Notes ScoDoc | non | oui |
-| Quand la session expire | tu te reconnectes | l'appli se reconnecte seule |
-| Mot de passe sur le téléphone | non | oui, chiffré |
+C'est facultatif et désactivé par défaut : sans ça, tout marche sauf les notes, et tu te reconnectes toi-même de temps en temps.
 
-Ton mot de passe universitaire ouvre tout ton compte : n'active l'option que sur ton propre téléphone, avec un verrouillage d'écran. Tu peux l'effacer à tout moment dans **Réglages → Compte → Identifiants → Oublier**.
+Ils sont chiffrés sur ton téléphone. Ce mot de passe ouvre tout ton compte universitaire : n'active l'option que sur ton propre téléphone, avec un verrouillage d'écran. Pour l'effacer : **Réglages → Compte → Identifiants → Oublier**.
 
 ## Où vont tes données
 
