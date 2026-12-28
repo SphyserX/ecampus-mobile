@@ -1172,7 +1172,6 @@ const CASES = {
     check('onglet « Notes » affiché', await p.until('[...document.querySelectorAll(".tabbar .tab")].some(b=>/Notes/.test(b.textContent))', 5000), 'absent');
     await p.tap('[...document.querySelectorAll(".tabbar .tab")].find(b=>/Notes/.test(b.textContent))');
     const avg = sel('.gsum .count');
-    if (process.env.E2E_DEBUG) { await sleep(3000); console.log('       écran Notes :', await p.js('JSON.stringify({hash:location.hash, gsum:[...document.querySelectorAll(".gsum")].map(e=>{const r=e.getBoundingClientRect();return [Math.round(r.left),Math.round(r.width),e.innerText.slice(0,40)]}), count:[...document.querySelectorAll(".gsum .count")].map(e=>{const r=e.getBoundingClientRect();return [e.className,Math.round(r.left),Math.round(r.width)]}), w:innerWidth})')); }
     check('moyenne générale 13,50 à l\'écran', await p.until(`(${avg})?.textContent.startsWith("13,50")`, 15000), await p.js(`(${avg})?.textContent ?? "absente"`));
     await p.tap(sel('details.gmod summary'));
     await sleep(800);
@@ -1181,7 +1180,6 @@ const CASES = {
 
     console.log('-- token expiré : reconnexion automatique sans geste');
     await fetch(`${MOCK}/__rotate`);
-    if (process.env.E2E_DEBUG) console.log('       renew direct :', await p.js(`Capacitor.Plugins.Ecampus.renew({url:${JSON.stringify(`${SITE}/admin/tool/mobile/launch.php?service=moodle_mobile_app&passport=e2e&urlscheme=moodlemobile`)}}).then(r=>"ok "+r.url.slice(0,24)).catch(e=>"échec "+e.code)`));
     o = await syncNow(p);
     check(`synchro menée à bout après reconnexion automatique (${JSON.stringify(o)})`, !o.error && o.n > 0, JSON.stringify(o));
     const banner = await p.js('[...document.querySelectorAll(".banner.err")].map(b=>b.textContent).join(" | ")');

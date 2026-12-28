@@ -36,12 +36,6 @@ export const GROUPS = [
 export const offLabel = (f) => (f?.offline === 'ok' ? 'hors ligne' : f?.offline === 'modified' ? 'modifié sur eCampus' : '');
 export const bytes = (n) => (n < 1024 ? `${n} o` : n < 1048576 ? `${Math.round(n / 1024)} Ko` : `${(n / 1048576).toFixed(1).replace('.0', '').replace('.', ',')} Mo`);
 
-// « 2026_Réseaux locaux_(RT1R03) » -> « Réseaux locaux »
-export const shortCourse = (full) => full.replace(/^\d{4}_/, '').replace(/_\(.*\)$/, '').trim();
-
-const HUES = ['--c1', '--c2', '--c3', '--c4', '--c5', '--c6'];
-export const courseColor = (id) => `var(${HUES[Math.abs(id) % HUES.length]})`;
-
 // Libellé d'un jour : « Aujourd'hui », « Demain », « Hier » ou « lun. 21 déc. ».
 export function dayLabel(ts, now) {
   const d = dayDiff(ts, now);

@@ -7,7 +7,7 @@
   import { back } from './nav.svelte.js';
   import { markdown } from './markdown.js';
   import { ecampusLink } from './ecampus.js';
-  import { longDateTime, shortDate, shortCountdown, urgency, bytes, shortCourse, offLabel } from './format.js';
+  import { longDateTime, shortDate, shortCountdown, urgency, bytes, offLabel } from './format.js';
 
   let { id } = $props();
   let d = $state(null);
