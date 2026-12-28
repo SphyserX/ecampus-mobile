@@ -3,7 +3,7 @@
 import { Hono } from 'hono';
 import { rt } from './runtime.mjs';
 import { getMeta, setMeta } from './db.mjs';
-import { call, siteUrl, hasToken, reason } from './moodle.mjs';
+import { call, siteUrl, hasToken } from './moodle.mjs';
 import { startSync, isSyncing, lastSync } from './sync.mjs';
 import { cleanHtml, withProxy, webUrl } from './html.mjs';
 import { courseLabel, courseLabels, defaultName, hasAlias } from './names.mjs';
@@ -13,13 +13,13 @@ import { annotate, offlineRows, knownFiles, fetchFile, courseState, startCourse,
 import { exportNotes, importNotes } from './notes.mjs';
 import { getPrefs, setPrefs, PRESETS, planReminders, refreshReminders } from './reminders.mjs';
 import { getDeposit, addFiles, removeFile, setKeep, cancelDeposit, checkDeposit, sendDeposit, resumeInterrupted, finalize, pendingIds, DepositError } from './deposit.mjs';
-import { extractToken, checkSignature } from './token.mjs';
+import { connect } from './auth.mjs';
+import { syncScodoc, scodocStatus, semesters, bulletin, clearScodoc, credentialsState, notesAvailable } from './scodoc.mjs';
 
 export const VERSION = '0.7.3';
 const nowSec = () => Math.floor(Date.now() / 1000);
 const err = (c, status, error) => c.json({ error }, status);
 const body = async (c) => { try { return (await c.req.json()) ?? {}; } catch { return {}; } };
-const randomHex = (n) => [...globalThis.crypto.getRandomValues(new Uint8Array(n))].map((b) => b.toString(16).padStart(2, '0')).join('');
 
 const cmidOf = (url) => Number(url?.match(/[?&]id=(\d+)/)?.[1]) || null;
 // État d'un devoir listé dans un cours ou dans l'agenda, d'après sa ligne { duedate, status }.
@@ -39,30 +39,7 @@ export function stateOf(a, now) {
   return a.duedate && a.duedate < now ? 'retard' : 'non_rendu';
 }
 
-// Connexion : la page de connexion d'eCampus s'ouvre dans une WebView native (rt.net.login), où l'utilisateur tape lui-même
-// son mot de passe. Le retour moodlemobile://token=… est vérifié (signature liée au passport), puis le token part dans le
-// stockage chiffré natif ; il n'est gardé nulle part ici.
-export async function connect() {
-  const site = siteUrl();
-  const passport = randomHex(8);
-  const launch = `${site}/admin/tool/mobile/launch.php?${new URLSearchParams({ service: 'moodle_mobile_app', passport, urlscheme: 'moodlemobile' })}`;
-  const back = await rt.net.login(launch);
-  if (!back) return { cancelled: true };
-  let parsed;
-  try { parsed = extractToken(back); } catch { throw new Error('eCampus n’a pas renvoyé de token exploitable.'); }
-  if (!checkSignature(parsed, site, passport)) throw new Error('Réponse de connexion refusée : sa signature ne correspond pas à cette demande.');
-  await rt.net.setToken(parsed.token, site);
-  try {
-    const info = await call('core_webservice_get_site_info');
-    if (!info?.userid) throw new Error('réponse inattendue');
-    await setMeta('site_name', info.sitename ?? '');
-  } catch (e) {
-    await rt.net.clearToken();
-    throw new Error(e.errorcode === 'invalidtoken' ? 'eCampus refuse ce token.' : `Vérification de la connexion impossible : ${reason(e.errorcode)}.`);
-  }
-  await setMeta('sync_error', '');
-  return { ok: true };
-}
+export { connect };
 
 export function createApi() {
   const app = new Hono();
@@ -70,7 +47,7 @@ export function createApi() {
 
   app.post('/api/token/login', async (c) => {
     try {
-      const r = await connect();
+      const r = await connect({ keep: !!(await body(c)).keep });
       if (r.cancelled) return err(c, 400, 'Connexion annulée.');
       startSync('connexion');
       return c.json({ ok: true });
@@ -80,13 +57,29 @@ export function createApi() {
   // Déconnexion : jeton effacé, puis toutes les tables vidées (rien de l'utilisateur ne reste sur le téléphone).
   app.post('/api/auth/logout', async (c) => {
     await rt.net.clearToken();
+    await rt.net.forgetCredentials().catch(() => {});
     await deleteFiles().catch(() => {});
     for (const id of await pendingIds()) await cancelDeposit(id).catch(() => {});
     await rt.db.tx(async (t) => {
       for (const table of ['submissions', 'notes', 'assignments', 'course_contents', 'calendar_events', 'announcements',
-        'notifications', 'timetable', 'course_alias', 'notif_log', 'offline_files', 'courses']) await t.exec(`DELETE FROM ${table}`);
+        'notifications', 'timetable', 'course_alias', 'notif_log', 'offline_files', 'courses', 'scodoc']) await t.exec(`DELETE FROM ${table}`);
       await t.exec("DELETE FROM meta WHERE key != 'schema_version'");
     });
+    return c.json({ ok: true });
+  });
+
+  // Notes : bulletin ScoDoc rangé en base ; ?sem= choisit un autre semestre que le plus récent.
+  app.get('/api/grades', async (c) => c.json({ status: await scodocStatus(), semesters: await semesters(), bulletin: await bulletin(c.req.query('sem')) }));
+
+  // Relecture du bulletin tout de suite (tirer pour actualiser) ; l'erreur éventuelle est rendue en français.
+  app.post('/api/grades/sync', async (c) => {
+    try { await syncScodoc(); return c.json({ ok: true }); } catch (e) { return err(c, 502, e.message); }
+  });
+
+  // Oublie identifiant et mot de passe (natif) et le bulletin rangé ; la connexion eCampus reste.
+  app.delete('/api/credentials', async (c) => {
+    await rt.net.forgetCredentials();
+    await clearScodoc();
     return c.json({ ok: true });
   });
 
@@ -110,6 +103,10 @@ export function createApi() {
       setup: {
         tokenSet: await hasToken(), site: siteUrl(), ical: !!(await icalUrl()), icalError: (await getMeta('ical_error')) || null,
         icalEvents: (await rt.db.get('SELECT COUNT(*) n FROM timetable')).n,
+        creds: await credentialsState(),
+        // Onglet Notes : identifiants gardés, et un bulletin déjà lu ou aucune lecture ratée (le site des bulletins est
+        // celui de l'IUT de Vélizy : pour un étudiant d'ailleurs, la première lecture échoue et l'onglet reste caché).
+        notes: await notesAvailable(),
       },
       sync: { ...(await lastSync()), running: await isSyncing(), background: Number(await getMeta('bg_sync_finished')) || null },
       courses,

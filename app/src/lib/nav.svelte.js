@@ -6,8 +6,11 @@ export const NAV = [
   { key: 'todo', href: '#/', icon: 'list', label: 'À rendre' },
   { key: 'courses', href: '#/courses', icon: 'book', label: 'Cours' },
   { key: 'calendar', href: '#/calendar', icon: 'cal', label: 'Agenda' },
+  { key: 'grades', href: '#/grades', icon: 'grade', label: 'Notes' },
   { key: 'news', href: '#/news', icon: 'bell', label: 'Annonces' },
 ];
+// Onglets affichés : Notes seulement quand les identifiants sont gardés (bulletin ScoDoc lisible).
+export const tabsFor = (grades) => NAV.filter((n) => n.key !== 'grades' || grades);
 
 export const route = $state({ hash: location.hash || '#/' });
 // Quand le pager horizontal est actif, c'est lui qui anime le changement d'onglet.

@@ -126,8 +126,9 @@
           </div>
           <div class="meta"><span>{courseName[next.courseId] ?? ''}</span><span>{dayLabel(next.duedate, app.now)}, {time(next.duedate)}{next.pending ? ' · dépôt pas envoyé' : next.state === 'brouillon' ? ' · brouillon' : ''}</span></div>
           <div class="acts">
-            <button class="btn pri" onclick={() => go(`#/a/${next.id}`)}>Voir ce devoir</button>
-            <button class="btn" onclick={toList}>Voir la liste</button>
+            <!-- Grand écran : quand la fiche de ce devoir est déjà ouverte à côté, le bouton qui l'ouvrirait n'est pas montré. -->
+            {#if next.id !== selected}<button class="btn pri" onclick={() => go(`#/a/${next.id}`)}>Voir ce devoir</button>{/if}
+            <button class="btn" class:one={next.id === selected} onclick={toList}>Voir la liste</button>
           </div>
         </div>
       {/if}

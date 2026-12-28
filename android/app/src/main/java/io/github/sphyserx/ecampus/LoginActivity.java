@@ -11,6 +11,7 @@ import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.ViewGroup;
 import android.webkit.CookieManager;
+import android.webkit.JavascriptInterface;
 import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
@@ -27,18 +28,33 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
+import java.security.SecureRandom;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import org.json.JSONObject;
 
 /**
- * Page de connexion d'eCampus dans une WebView dédiée. L'utilisateur tape son mot de passe sur le vrai site ; cette activité
- * ne lit aucun champ et n'injecte aucun script. Elle attend seulement la redirection finale vers moodlemobile://token=…,
- * l'intercepte ici (le schéma n'est pas déclaré dans le manifeste, pour ne pas entrer en conflit avec l'appli Moodle
- * officielle) et la rend à l'appli. Cookies et stockage de la WebView sont effacés en sortant.
+ * Page de connexion d'eCampus dans une WebView dédiée. L'utilisateur tape son mot de passe sur le vrai site ; l'activité
+ * attend la redirection finale vers moodlemobile://token=…, l'intercepte ici (le schéma n'est pas déclaré dans le manifeste,
+ * pour ne pas entrer en conflit avec l'appli Moodle officielle) et la rend à l'appli. Cookies et stockage de la WebView sont
+ * effacés en sortant.
+ *
+ * Avec EXTRA_KEEP (case « Garder mes identifiants »), un script lit l'identifiant et le mot de passe du formulaire au moment
+ * où il est envoyé, avec l'hôte de la page. Ils ne sont gardés (chiffrés, voir Credentials) que si la connexion aboutit.
+ * Sans cette case, aucun champ n'est lu et aucun script n'est injecté.
  */
 public class LoginActivity extends AppCompatActivity {
     static final String EXTRA_URL = "url";
+    static final String EXTRA_KEEP = "keep";
     private WebView web;
     private TextView where;
     private boolean done = false;
+    private boolean keep = false;
+    // Jeton à usage unique par page où le script est injecté, associé à l'hôte de cette page : un envoi n'est accepté que
+    // depuis une page où l'appli a elle-même posé le script, et l'hôte retenu est celui que l'appli a vu, pas celui annoncé.
+    private final Map<String, String> nonces = new ConcurrentHashMap<>();
+    private volatile String capUser, capPassword, capHost;
+    private String idp;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -47,6 +63,7 @@ public class LoginActivity extends AppCompatActivity {
         EdgeToEdge.enable(this);
         String start = getIntent().getStringExtra(EXTRA_URL);
         if (start == null) { finishWith(null); return; }
+        keep = getIntent().getBooleanExtra(EXTRA_KEEP, false);
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
@@ -76,16 +93,25 @@ public class LoginActivity extends AppCompatActivity {
         s.setAllowContentAccess(false);
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         s.setSupportMultipleWindows(false);
+        if (keep) web.addJavascriptInterface(new Capture(), "ecampusKeep");
         web.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                if (request.isForMainFrame()) noteIdp(request.getUrl().toString());
                 return handle(request.getUrl());
             }
 
             @Override
             public void onPageStarted(WebView view, String url, Bitmap favicon) {
                 if (url != null && url.startsWith("moodlemobile://")) { finishWith(url); return; }
-                show(Uri.parse(url));
+                Uri u = Uri.parse(url);
+                show(u);
+                noteIdp(url);
+            }
+
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                if (keep && url != null) armCapture(view, Uri.parse(url));
             }
 
             @Override
@@ -131,6 +157,38 @@ public class LoginActivity extends AppCompatActivity {
         return !("https".equals(scheme) || "http".equals(scheme));
     }
 
+    /** Choix de l'établissement sur eCampus (lien vers /auth/…) : rejoué tel quel par la reconnexion automatique. */
+    private void noteIdp(String url) {
+        if (idp == null && url != null && url.startsWith(BuildConfig.ECAMPUS_URL + "/auth/") && !url.contains("/sp/")) idp = url;
+    }
+
+    /** Pose le script de capture sur une page HTTPS (HTTP permis dans l'APK de test) qui contient un mot de passe. */
+    private void armCapture(WebView view, Uri uri) {
+        String scheme = uri.getScheme();
+        if (uri.getHost() == null || !("https".equals(scheme) || (BuildConfig.DEBUG && "http".equals(scheme)))) return;
+        byte[] raw = new byte[16];
+        new SecureRandom().nextBytes(raw);
+        StringBuilder nonce = new StringBuilder();
+        for (byte b : raw) nonce.append(String.format("%02x", b));
+        nonces.put(nonce.toString(), uri.getAuthority());
+        view.evaluateJavascript("(function(n){if(window.__ecampusKeep)return;window.__ecampusKeep=1;"
+            + "document.addEventListener('submit',function(e){var f=e.target,p=f&&f.querySelector('input[type=password]');"
+            + "if(!p||!p.value)return;var u=f.querySelector('input[name=username],input[autocomplete=username],input[type=email],input[type=text]');"
+            + "ecampusKeep.put(n,u?u.value:'',p.value);},true);})(" + JSONObject.quote(nonce.toString()) + ")", null);
+    }
+
+    /** Pont appelé par le script de capture : seulement des valeurs entrantes, rien n'est jamais rendu à la page. */
+    private final class Capture {
+        @JavascriptInterface
+        public void put(String nonce, String user, String password) {
+            String host = nonce == null ? null : nonces.get(nonce);
+            if (host == null || user == null || password == null || user.trim().isEmpty() || password.isEmpty()) return;
+            capUser = user.trim();
+            capPassword = password;
+            capHost = host;
+        }
+    }
+
     private void show(Uri uri) {
         if (where == null || uri == null || uri.getHost() == null) return;
         where.setText(("https".equals(uri.getScheme()) ? "Connexion sécurisée · " : "NON SÉCURISÉ · ") + uri.getHost());
@@ -145,9 +203,22 @@ public class LoginActivity extends AppCompatActivity {
         done = true;
         if (url != null) setResult(Activity.RESULT_OK, new Intent().putExtra(EXTRA_URL, url));
         else setResult(Activity.RESULT_CANCELED);
+        // Connexion aboutie avec la case cochée : les derniers identifiants envoyés sont ceux qui ont été acceptés.
+        if (url != null && keep && capUser != null && capPassword != null && capHost != null) {
+            try { Credentials.save(this, capUser, capPassword, capHost, idp); } catch (Exception ignored) { /* reste sans identifiants */ }
+        }
+        capUser = null; capPassword = null; nonces.clear();
         CookieManager.getInstance().removeAllCookies(null);
         CookieManager.getInstance().flush();
-        WebStorage.getInstance().deleteAllData();
+        // Stockage des pages de connexion effacé, origine par origine : deleteAllData() viderait aussi celui de l'appli
+        // (https://localhost : thème choisi, date de la dernière recherche de mise à jour).
+        WebStorage.getInstance().getOrigins(origins -> {
+            if (origins == null) return;
+            for (Object o : origins.keySet()) {
+                String origin = String.valueOf(o);
+                if (!origin.startsWith("https://localhost")) WebStorage.getInstance().deleteOrigin(origin);
+            }
+        });
         if (web != null) { web.stopLoading(); web.clearCache(true); web.clearHistory(); }
         finish();
     }

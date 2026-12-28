@@ -21,9 +21,56 @@ export function nodeDriver(path = ':memory:') {
   };
 }
 
+// Client ScoDoc des tests, même déroulé que Scodoc.java : doAuth.php, formulaire du CAS, ticket, puis data.php.
+async function scodocFetch(fetchImpl, base, creds) {
+  const jar = new Map();
+  const req = async (url, init = {}) => {
+    const u = new URL(url);
+    const res = await fetchImpl(u.href, { ...init, redirect: 'manual', headers: { ...(init.headers ?? {}), cookie: jar.get(u.host) ?? '' } });
+    const set = res.headers.get('set-cookie');
+    if (set) jar.set(u.host, set.split(';')[0]);
+    return res;
+  };
+  const follow = async (url) => {
+    for (let hop = 0; hop < 9; hop++) {
+      const res = await req(url);
+      const loc = res.headers.get('location');
+      if (res.status >= 300 && res.status < 400 && loc) { url = new URL(loc, url).href; continue; }
+      return { res, url, text: await res.text() };
+    }
+    throw Object.assign(new Error('redirections'), { code: 'network' });
+  };
+  const form = await follow(`${base}/services/doAuth.php`);
+  const execution = form.text.match(/name="execution"\s+value="([^"]+)"/)?.[1];
+  const action = form.text.match(/<form[^>]*id="fm1"[^>]*\saction="([^"]+)"/)?.[1];
+  if (!execution || !action) throw Object.assign(new Error('format'), { code: 'format' });
+  const target = new URL(action.replace(/&amp;/g, '&'), form.url);
+  if (!target.search) target.search = new URL(form.url).search;
+  if (target.host !== creds.host) throw Object.assign(new Error('hôte'), { code: 'host' });
+  const post = await req(target.href, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ username: creds.user, password: creds.password, execution, _eventId: 'submit', geolocation: '' }) });
+  const loc = post.headers.get('location');
+  if (!loc?.includes('ticket=')) throw Object.assign(new Error('refusé'), { code: /type="password"/.test(await post.text()) ? 'refused' : 'cas' });
+  await follow(new URL(loc, target).href);
+  const query = async (q, params = {}) => JSON.parse((await follow(`${base}/services/data.php?${new URLSearchParams({ q, ...params })}`)).text);
+  const out = [];
+  for (const s of await query('semestresEtudiant')) {
+    const id = String(s.formsemestre_id);
+    const r = (await query('relevéEtudiant', { semestre: id }))['relevé'] ?? {};
+    const { publie, ues, ressources, saes, options } = r;
+    const sem = r.semestre ?? {};
+    out.push({ id, semestre: { formsemestre_id: s.formsemestre_id, titre_num: s.titre_num, titre: s.titre, date_debut: s.date_debut },
+      releve: { publie, ues, ressources, saes, options, semestre: { numero: sem.numero, annee_universitaire: sem.annee_universitaire, date_debut: sem.date_debut, notes: sem.notes, rang: sem.rang, ECTS: sem.ECTS } } });
+  }
+  return { semestres: out };
+}
+
 // root : dossier des fichiers téléchargés ; net : état du réseau simulé ({ connected, metered }), modifiable par les tests.
-export function nodeNet({ fetchImpl = fetch, login = null, root = null, net = { connected: true, metered: false } } = {}) {
+// login(url, { creds, capture }) : fausse WebView de connexion ; `capture` reçoit { user, password, host } quand la case
+// « Garder mes identifiants » est cochée, `creds` rejoue des identifiants gardés (reconnexion automatique).
+export function nodeNet({ fetchImpl = fetch, login = null, root = null, net = { connected: true, metered: false }, scodocBase = null } = {}) {
   let token = null, site = null;
+  let creds = null, blocked = false, captured = null;
   return {
     net,
     network: async () => ({ ...net }),
@@ -48,7 +95,31 @@ export function nodeNet({ fetchImpl = fetch, login = null, root = null, net = { 
     hasToken: async () => !!token,
     setToken: async (t, s) => { token = t; site = s; },
     clearToken: async () => { token = null; },
-    login: async (launchUrl) => (login ? login(launchUrl) : null),
+    async login(launchUrl, { keep = false } = {}) {
+      captured = null;
+      const back = login ? await login(launchUrl, { capture: (c) => { captured = c; } }) : null;
+      if (back && keep && captured) { creds = captured; blocked = false; }
+      return back;
+    },
+    async renew(launchUrl) {
+      if (!creds) throw Object.assign(new Error('nocreds'), { code: 'nocreds' });
+      if (blocked) throw Object.assign(new Error('blocked'), { code: 'blocked' });
+      const back = login ? await login(launchUrl, { creds }) : null;
+      if (!back) { blocked = true; throw Object.assign(new Error('refused'), { code: 'refused' }); }
+      return back;
+    },
+    credentials: async () => ({ stored: !!creds, blocked: !!creds && blocked, user: creds?.user ?? null }),
+    forgetCredentials: async () => { creds = null; blocked = false; },
+    // Pour les tests : identifiants posés ou changés directement.
+    setCredentials: (c) => { creds = c; blocked = false; },
+    async scodoc() {
+      if (!creds) throw Object.assign(new Error('nocreds'), { code: 'nocreds' });
+      if (blocked) throw Object.assign(new Error('blocked'), { code: 'blocked' });
+      try { return await scodocFetch(fetchImpl, scodocBase, creds); } catch (e) {
+        if (e.code === 'refused') blocked = true;
+        throw Object.assign(new Error(e.code ?? 'network'), { code: e.code ?? 'network' });
+      }
+    },
     // Téléchargement sans jeton (emploi du temps) : redirections suivies à la main, 4 au plus.
     async get(url, { timeoutMs }) {
       let target = new URL(url);

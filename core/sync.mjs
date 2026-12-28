@@ -6,6 +6,8 @@ import { call, sleep, hasToken } from './moodle.mjs';
 import { groupTokens, isMine } from './groups.mjs';
 import { syncTimetable } from './ical.mjs';
 import { refreshReminders, tokenExpiredNotice, clearTokenNotice } from './reminders.mjs';
+import { syncScodoc } from './scodoc.mjs';
+import { renewToken } from './auth.mjs';
 
 const STATUS_WINDOW = 30 * 86400; // statut détaillé : devoirs récents ou à venir seulement
 const STALE_STATE = 2 * 3600; // une synchro commencée il y a plus longtemps est abandonnée
@@ -66,7 +68,7 @@ const TASKS = {
     st.queue.push(
       ...courses.map((c) => `groups:${c.id}`), 'assignments',
       ...courses.map((c) => `contents:${c.id}`), 'calendar:0', 'calendar:1', 'calendar:2', 'calendar_commit',
-      'forums', 'notifs', 'ical', 'finish',
+      'forums', 'notifs', 'ical', 'scodoc', 'finish',
     );
   },
 
@@ -204,6 +206,11 @@ const TASKS = {
     try { st.stats.timetable = (await syncTimetable()).events ?? 0; } catch { st.stats.errors++; }
   },
 
+  // Bulletin ScoDoc (identifiants gardés seulement) : une panne ne fait pas échouer la synchro (erreur dans meta scodoc_error).
+  async scodoc() {
+    await syncScodoc().catch(() => {});
+  },
+
   async finish(st) {
     await setMeta('sync_finished', nowSec());
     await setMeta('sync_error', '');
@@ -227,6 +234,11 @@ async function runSteps(st) {
     try {
       await TASKS[name](st, ...args);
     } catch (e) {
+      // Token refusé : une reconnexion automatique (identifiants gardés) par synchro, puis la même tâche est rejouée.
+      if (e.errorcode === 'invalidtoken' && !st.renewed) {
+        st.renewed = true;
+        if ((await renewToken().catch(() => ({ ok: false }))).ok) { st.queue.unshift(task); await saveState(st); continue; }
+      }
       // Token refusé, réseau absent dès la première tâche : la synchro s'arrête là, les données locales restent intactes.
       if (e.errorcode === 'invalidtoken' || e.errorcode === 'noconfig' || name === 'base') {
         await setMeta('sync_error', e.errorcode === 'invalidtoken' ? 'invalidtoken' : e.message);

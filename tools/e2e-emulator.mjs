@@ -1130,6 +1130,87 @@ const CASES = {
       p.close();
     } finally { airplane(false); await sleep(5000); }
   },
+  // Notes ScoDoc par l'interface : connexion avec « Garder mes identifiants », bulletin à l'écran, reconnexion automatique
+  // après expiration du token, alerte « Nouvelle note » du Worker appli fermée, puis « Oublier » dans les Réglages.
+  async notes() {
+    console.log('== Notes : identifiants gardés à la connexion, bulletin, reconnexion automatique, nouvelle note, oubli');
+    await fetch(`${MOCK}/__grade?on=0`);
+    tryAdb('shell', 'pm', 'grant', PKG, 'android.permission.POST_NOTIFICATIONS');
+    let p = await launch(); await settled(p);
+    await p.js('fetch("/api/auth/logout",{method:"POST"})');
+    p.close(); p = await launch(); await sleep(1500);
+    const dialog = 'document.querySelector("dialog[aria-label=\\"Connexion à eCampus\\"][open]")';
+    if (!(await p.until(dialog, 6000))) {
+      await openSettings(p); await sleep(800);
+      await p.tap(button('/^Se connecter$/'));
+    }
+    check('feuille de connexion ouverte', await p.until(dialog, 8000), await p.js('JSON.stringify([...document.querySelectorAll("dialog")].map(d=>[d.getAttribute("aria-label"),d.open]))'));
+    await sleep(1500);
+    check('case « Garder mes identifiants » touchée', await p.tap(`${dialog}?.querySelector("button[aria-label=\\"Garder mes identifiants\\"]")`), 'absente');
+    check('case cochée', await p.until(`${dialog}?.querySelector("button[aria-label=\\"Garder mes identifiants\\"]")?.getAttribute("aria-checked")==="true"`, 3000), 'décochée');
+    const top = topActivity;
+    let opened = false;
+    for (let i = 0; i < 3 && !opened; i++) {
+      await p.tap(button('/^Ouvrir la page de connexion$/'));
+      for (let k = 0; k < 10 && !opened; k++) { await sleep(500); opened = /LoginActivity/.test(top()); }
+    }
+    check('page de connexion ouverte', opened, top().trim());
+    let l = await loginPage(SITE);
+    await l.until('document.readyState==="complete" && document.querySelector(".login-identityprovider-btn")');
+    await l.tap('[...document.links].find(a=>/Versailles/.test(a.textContent))');
+    await l.until('location.pathname.startsWith("/cas/") && document.readyState==="complete"');
+    l.close(); l = await loginPage(SITE);
+    await l.until('document.querySelector("input[name=username]")');
+    // Saisie au clavier et envoi par le bouton, comme un humain : c'est l'envoi du formulaire que l'appli écoute.
+    await l.type('document.querySelector("input[name=username]")', 'etudiant');
+    await l.type('document.querySelector("input[name=password]")', 'mot-de-passe-fictif');
+    await l.tap('document.querySelector("form button")');
+    l.close();
+    let o = null;
+    for (let i = 0; i < 40; i++) { await sleep(1000); o = await p.js('fetch("/api/overview").then(r=>r.json()).then(o=>({tok:o.setup.tokenSet,creds:o.setup.creds,run:o.sync.running,err:o.sync.error}))').catch(() => null); if (o?.tok && !o.run) break; }
+    check(`connecté, identifiants gardés (${JSON.stringify(o?.creds)})`, o?.tok === true && o.creds?.stored === true && o.creds.user === 'etudiant', JSON.stringify(o));
+    check('onglet « Notes » affiché', await p.until('[...document.querySelectorAll(".tabbar .tab")].some(b=>/Notes/.test(b.textContent))', 5000), 'absent');
+    await p.tap('[...document.querySelectorAll(".tabbar .tab")].find(b=>/Notes/.test(b.textContent))');
+    const avg = sel('.gsum .count');
+    if (process.env.E2E_DEBUG) { await sleep(3000); console.log('       écran Notes :', await p.js('JSON.stringify({hash:location.hash, gsum:[...document.querySelectorAll(".gsum")].map(e=>{const r=e.getBoundingClientRect();return [Math.round(r.left),Math.round(r.width),e.innerText.slice(0,40)]}), count:[...document.querySelectorAll(".gsum .count")].map(e=>{const r=e.getBoundingClientRect();return [e.className,Math.round(r.left),Math.round(r.width)]}), w:innerWidth})')); }
+    check('moyenne générale 13,50 à l\'écran', await p.until(`(${avg})?.textContent.startsWith("13,50")`, 15000), await p.js(`(${avg})?.textContent ?? "absente"`));
+    await p.tap(sel('details.gmod summary'));
+    await sleep(800);
+    const ev = await p.js(`(${sel('details.gmod[open]')})?.innerText ?? ""`);
+    check('ressource dépliée : « Contrôle » noté 14,00', /Contrôle/.test(ev) && /14,00/.test(ev), ev.replace(/\s+/g, ' '));
+
+    console.log('-- token expiré : reconnexion automatique sans geste');
+    await fetch(`${MOCK}/__rotate`);
+    if (process.env.E2E_DEBUG) console.log('       renew direct :', await p.js(`Capacitor.Plugins.Ecampus.renew({url:${JSON.stringify(`${SITE}/admin/tool/mobile/launch.php?service=moodle_mobile_app&passport=e2e&urlscheme=moodlemobile`)}}).then(r=>"ok "+r.url.slice(0,24)).catch(e=>"échec "+e.code)`));
+    o = await syncNow(p);
+    check(`synchro menée à bout après reconnexion automatique (${JSON.stringify(o)})`, !o.error && o.n > 0, JSON.stringify(o));
+    const banner = await p.js('[...document.querySelectorAll(".banner.err")].map(b=>b.textContent).join(" | ")');
+    check('aucune bannière « session expirée »', !/expiré/.test(banner), banner);
+    await fetch(`${MOCK}/__rotate?to=0123456789abcdef0123456789abcdef`);
+    o = await syncNow(p);
+    check('jeton d\'origine retrouvé par une seconde reconnexion', !o.error, JSON.stringify(o));
+
+    console.log('-- appli fermée : nouvelle note signalée par le Worker');
+    await fetch(`${MOCK}/__grade?on=1`);
+    await p.js('Capacitor.Plugins.Ecampus.runBackgroundNow()');
+    p.close();
+    adb('shell', 'input', 'keyevent', 'KEYCODE_HOME');
+    let notes = '';
+    for (let i = 0; i < 45 && !notes.includes('Partiel fictif'); i++) { await sleep(2000); notes = adb('shell', 'dumpsys', 'notification', '--noredact'); }
+    check('alerte « Nouvelle note » : Partiel fictif 9,00', /Nouvelle note/.test(notes) && /Partiel fictif : 9,00/.test(notes), 'absente');
+    check('ancienne note non signalée à nouveau', !/Contrôle : 14,00/.test(notes), 'signalée');
+
+    p = await launch(5000);
+    check('Réglages ouverts', await openSettings(p), 'feuille fermée');
+    check('« Oublier » touché', await p.tap(button('/^Oublier$/')), 'absent');
+    o = null;
+    for (let i = 0; i < 10; i++) { await sleep(500); o = await p.js('fetch("/api/grades").then(r=>r.json()).then(g=>({on:g.status.configured,b:!!g.bulletin}))'); if (!o.on) break; }
+    check(`identifiants et bulletin effacés (${JSON.stringify(o)})`, o.on === false && o.b === false, JSON.stringify(o));
+    const tabs = await p.js('[...document.querySelectorAll(".tabbar .tab")].map(b=>b.textContent.trim())');
+    check(`onglet « Notes » retiré (${tabs.join(', ')})`, !tabs.some((t) => /Notes/.test(t)), tabs.join(', '));
+    p.close();
+    await fetch(`${MOCK}/__grade?on=0`);
+  },
   async expire() {
     console.log('== Token expiré');
     await fetch(`${MOCK}/__rotate`);

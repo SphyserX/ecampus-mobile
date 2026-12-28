@@ -25,7 +25,8 @@ import java.util.concurrent.TimeUnit
 
 /**
  * Synchro en arrière-plan, appli fermée (le JS ne tourne pas) : devoirs de mes cours et état de mes dépôts, écrits dans
- * la même base que l'appli. Signale les nouveaux devoirs et l'expiration de la session. Le reste (contenus des cours,
+ * la même base que l'appli, et bulletin ScoDoc si les identifiants sont gardés (Grades). Signale les nouveaux devoirs, les
+ * nouvelles notes et l'expiration de la session. Le reste (contenus des cours,
  * agenda, annonces, rappels des nouveaux devoirs) est relu à la prochaine ouverture de l'appli.
  * Ne tourne pas pendant que l'appli est ouverte : c'est alors le JS qui synchronise.
  */
@@ -33,9 +34,13 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
 
     override suspend fun doWork(): Result {
         val c = applicationContext
+        if (MainActivity.visible) return Result.success()
+        // Bulletin ScoDoc : indépendant du jeton eCampus, ses pannes ne retardent pas la synchro des devoirs.
+        try { Grades.sync(c) } catch (expected: SQLiteException) { Log.w("SyncWorker", "bulletin reporté : base occupée") }
+            catch (expected: JSONException) { Log.w("SyncWorker", "bulletin reporté : réponse inattendue") }
         val token = TokenStore.token(c)
         val site = TokenStore.site(c)
-        if (MainActivity.visible || token == null || site == null) return Result.success()
+        if (token == null || site == null) return Result.success()
         // Réseau, eCampus en panne ou réponse inattendue, base occupée : WorkManager réessaiera au prochain passage.
         // Toute autre exception est un défaut du code : elle remonte à WorkManager, qui la journalise.
         return try {

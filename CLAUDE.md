@@ -15,8 +15,19 @@ avec un vrai mode hors ligne. Interface en français. Dépôt destiné à deveni
   est intercepté dans cette WebView (schéma NON déclaré dans le manifeste : conflit avec l'appli Moodle officielle),
   la signature `md5(site + passport)` est vérifiée (`core/token.mjs`), puis le token part dans le stockage chiffré natif
   (Android Keystore). Les appels web service passent par le code natif, qui ajoute le token.
-- Retirés : mot de passe d'appli, Web Push, service worker, Cloudflare, mise à jour en un clic. Bulletin ScoDoc hors
-  périmètre (il obligerait à garder le mot de passe universitaire).
+- Retirés : mot de passe d'appli, Web Push, service worker, Cloudflare, mise à jour en un clic.
+- Notes ScoDoc (décision du 28/12/2026, le propriétaire accepte de garder le mot de passe) : case « Garder mes
+  identifiants » à la connexion. `LoginActivity` lit alors identifiant et mot de passe au moment de l'envoi du formulaire
+  (script posé par page, nonce lié à l'hôte) et les garde chiffrés seulement si la connexion aboutit (`Credentials.java`,
+  clé Keystore distincte du token). Le mot de passe ne passe jamais par le JS. Il sert à `Scodoc.java` (CAS puis
+  `data.php`, état civil retiré, utilisé aussi par `SyncWorker` via `Grades.kt`, alerte « Nouvelle note ») et à
+  `Renewer.java` (reconnexion automatique dans une WebView invisible quand eCampus refuse le token, une fois par synchro,
+  pas avant 30 min après un échec). Envoyé seulement à l'hôte où il a été tapé (ou, pour ScoDoc, un hôte du même domaine,
+  retenu ensuite) ; un refus bloque tout envoi jusqu'à une nouvelle connexion. Onglet Notes affiché seulement si les
+  identifiants sont gardés ; « Oublier » (Réglages, Compte) et la déconnexion les effacent avec le bulletin.
+  Site des bulletins : `buildConfigField SCODOC_URL` (IUT de Vélizy en réel, faux ScoDoc `/scodoc` en test). Notes réservées
+  à l'IUT de Vélizy pour l'instant ; la passerelle Scodoc_Notes sert aussi Orsay, Mantes, Cachan, Évry et Sceaux (README
+  du projet SebL68/Scodoc_Notes), dont les adresses de bulletins restent à vérifier avant d'ajouter un choix de l'IUT.
 - Mise à jour à distance sans Play Store : le natif lit `update.json` sous `BuildConfig.UPDATE_BASE` (releases GitHub
   `latest/download/` en réel, faux eCampus `/__update/` en test), télécharge l'APK, vérifie l'empreinte SHA-256, le paquet,
   la version et la clé de signature, puis ouvre l'installateur Android (confirmation obligatoire). L'adresse ne vient jamais

@@ -48,6 +48,15 @@
   const loadFiles = async () => { files = await fetch('/api/files/usage').then((r) => r.json()).catch(() => null); };
   $effect(() => { if (open) loadFiles(); });
   async function setWifi(on) { files = await (await fetch('/api/files/settings', { method: 'PUT', body: JSON.stringify({ wifiOnly: on }) })).json(); }
+  const creds = $derived(app.data?.setup?.creds ?? null);
+  // Efface identifiant, mot de passe et bulletin ; la connexion à eCampus reste.
+  async function forget() {
+    await fetch('/api/credentials', { method: 'DELETE' });
+    ui.keep = false;
+    await loadOverview();
+    ui.rev++;
+    toast('Identifiants et notes effacés de ce téléphone.');
+  }
   async function deleteAll() { await fetch('/api/files', { method: 'DELETE' }); await loadFiles(); ui.rev++; toast('Fichiers supprimés du téléphone.'); }
 
   // Notes perso : export dans un fichier choisi, import d'un export (la note la plus récente l'emporte).
@@ -134,6 +143,14 @@
     <div class="setrow">
       <span class="lb">eCampus<span class="hint" class:on={app.data?.setup?.tokenSet && !expired} class:bad={expired}>{!app.data?.setup?.tokenSet ? 'Non connecté' : expired ? 'Session expirée : données gardées' : 'Connecté · jeton chiffré sur ce téléphone'}</span></span>
       <button class="tbtn" onclick={() => { onclose?.(); ui.token = true; }}>{app.data?.setup?.tokenSet && !expired ? 'Reconnecter' : 'Se connecter'}</button>
+    </div>
+    <div class="setrow">
+      <span class="lb">Identifiants<span class="hint" class:on={creds?.stored && !creds.blocked} class:bad={creds?.blocked}>{!creds?.stored ? 'Non gardés : pas de notes ni de reconnexion automatique' : creds.blocked ? 'Mot de passe refusé : reconnecte-toi' : `Gardés, chiffrés · ${creds.user}`}</span></span>
+      {#if creds?.stored}
+        <button class="tbtn danger" onclick={forget}>Oublier</button>
+      {:else}
+        <button class="tbtn" onclick={() => { onclose?.(); ui.keep = true; ui.token = true; }}>Activer</button>
+      {/if}
     </div>
     <div class="setrow">
       <span class="lb">Emploi du temps<span class="hint" class:on={app.data?.setup?.ical && !app.data?.setup?.icalError} class:bad={!!app.data?.setup?.icalError}>{app.data?.setup?.icalError ? `Erreur : ${app.data.setup.icalError}` : app.data?.setup?.ical ? `Lien enregistré · ${app.data.setup.icalEvents} séances` : 'Pas de lien : agenda sans cours'}</span></span>

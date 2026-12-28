@@ -5,13 +5,14 @@
   import Courses from './lib/Courses.svelte';
   import Calendar from './lib/Calendar.svelte';
   import News from './lib/News.svelte';
+  import Grades from './lib/Grades.svelte';
   import TabBar from './lib/TabBar.svelte';
   import Pager from './lib/Pager.svelte';
   import Settings from './lib/Settings.svelte';
   import TokenSetup from './lib/TokenSetup.svelte';
   import IcalSheet from './lib/IcalSheet.svelte';
   import { app, loadOverview, startSync, ui } from './lib/store.svelte.js';
-  import { NAV, route, go, flags } from './lib/nav.svelte.js';
+  import { tabsFor, route, go, flags } from './lib/nav.svelte.js';
 
   loadOverview();
 
@@ -21,8 +22,9 @@
   $effect(() => { flags.pager = !wide; });
   let progress = $state(0);
 
-  const view = $derived(NAV.find((n) => n.key !== 'todo' && route.hash.startsWith(n.href))?.key ?? 'todo');
-  const tabIndex = $derived(Math.max(0, NAV.findIndex((n) => n.key === view)));
+  const tabs = $derived(tabsFor(!!app.data?.setup?.notes));
+  const view = $derived(tabs.find((n) => n.key !== 'todo' && route.hash.startsWith(n.href))?.key ?? 'todo');
+  const tabIndex = $derived(Math.max(0, tabs.findIndex((n) => n.key === view)));
   const routeId = $derived(Number(route.hash.match(/^#\/a\/(\d+)/)?.[1]) || null);
   const courseRoute = $derived(Number(route.hash.match(/^#\/courses\/(\d+)/)?.[1]) || null);
   const todo = $derived((app.data?.assignments ?? []).filter((a) => a.state !== 'rendu'));
@@ -44,7 +46,7 @@
 <div class="app" class:open={view === 'todo' && routeId !== null} class:page={wide && view !== 'todo'}>
   <nav class="rail" aria-label="Navigation principale">
     <div class="brand">eCampus</div>
-    {#each NAV as n}
+    {#each tabs as n}
       <button class="nav" aria-current={view === n.key ? 'page' : undefined} onclick={() => go(n.href, { replace: true })}>
         <Icon name={view === n.key ? `${n.icon}-f` : n.icon} /><span>{n.label}</span>{#if n.key === 'todo' && late}<b>{late}</b>{/if}
       </button>
@@ -55,11 +57,12 @@
   </nav>
 
   {#if !wide}
-    <Pager index={tabIndex} onchange={(i) => go(NAV[i].href, { replace: true })} bind:progress>
-      <section class="pg" data-on={tabIndex === 0} inert={tabIndex !== 0}><Todo /></section>
-      <section class="pg" data-on={tabIndex === 1} inert={tabIndex !== 1}><Courses id={courseRoute} /></section>
-      <section class="pg" data-on={tabIndex === 2} inert={tabIndex !== 2}><Calendar /></section>
-      <section class="pg" data-on={tabIndex === 3} inert={tabIndex !== 3}><News /></section>
+    <Pager index={tabIndex} onchange={(i) => go(tabs[i].href, { replace: true })} bind:progress>
+      {#each tabs as n, i (n.key)}
+        <section class="pg" data-on={tabIndex === i} inert={tabIndex !== i}>
+          {#if n.key === 'todo'}<Todo />{:else if n.key === 'courses'}<Courses id={courseRoute} />{:else if n.key === 'calendar'}<Calendar />{:else if n.key === 'grades'}<Grades />{:else}<News />{/if}
+        </section>
+      {/each}
     </Pager>
     {#if routeId}{#key routeId}<Detail id={routeId} />{/key}{/if}
   {:else if view === 'todo'}
@@ -69,12 +72,13 @@
     <div class="page-body">
       {#if view === 'courses'}<Courses id={courseRoute} />
       {:else if view === 'calendar'}<Calendar />
+      {:else if view === 'grades'}<Grades />
       {:else}<News />{/if}
     </div>
   {/if}
 </div>
 
-{#if !covered && !wide}<TabBar {view} {late} {progress} />{/if}
+{#if !covered && !wide}<TabBar {tabs} {view} {late} {progress} />{/if}
 <Settings open={ui.settings} onclose={() => (ui.settings = false)} />
 <TokenSetup />
 <IcalSheet />

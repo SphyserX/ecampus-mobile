@@ -83,4 +83,6 @@ export const MIGRATIONS = [
   ] },
   // 4 : tables de la version web sans usage dans l'appli (abonnements Web Push, bulletin ScoDoc, notes du bulletin).
   { version: 4, up: ['DROP TABLE IF EXISTS push_subs', 'DROP TABLE IF EXISTS scodoc', 'DROP TABLE IF EXISTS grades'] },
+  // 5 : bulletin ScoDoc, notes seules (core/scodoc.mjs), écrit aussi par le natif appli fermée (Grades.kt).
+  { version: 5, up: ['CREATE TABLE IF NOT EXISTS scodoc (semestre TEXT PRIMARY KEY, json TEXT NOT NULL, synced_at INTEGER NOT NULL)'] },
 ];

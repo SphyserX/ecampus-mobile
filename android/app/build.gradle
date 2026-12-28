@@ -53,12 +53,15 @@ android {
             buildConfigField "String", "ECAMPUS_URL", "\"${testSite}\""
             // Manifeste update.json et APK de mise à jour (faux eCampus en test, releases GitHub en réel).
             buildConfigField "String", "UPDATE_BASE", '"http://10.0.2.2:8788/__update/"'
+            // Site des bulletins ScoDoc : faux ScoDoc du faux eCampus en test.
+            buildConfigField "String", "SCODOC_URL", "\"${testSite}/scodoc\""
             signingConfig signingConfigs.ecampus
         }
         release {
             signingConfig signingConfigs.ecampus
             buildConfigField "String", "ECAMPUS_URL", '"https://ecampus.paris-saclay.fr"'
             buildConfigField "String", "UPDATE_BASE", '"https://github.com/SphyserX/ecampus-mobile/releases/latest/download/"'
+            buildConfigField "String", "SCODOC_URL", '"https://bulletins.iut-velizy.uvsq.fr"'
             minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }

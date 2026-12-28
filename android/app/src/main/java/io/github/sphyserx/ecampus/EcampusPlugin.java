@@ -85,8 +85,67 @@ public class EcampusPlugin extends Plugin {
             call.reject("Adresse de connexion refusée.", "site");
             return;
         }
-        Intent i = new Intent(getContext(), LoginActivity.class).putExtra(LoginActivity.EXTRA_URL, url);
+        Intent i = new Intent(getContext(), LoginActivity.class).putExtra(LoginActivity.EXTRA_URL, url)
+            .putExtra(LoginActivity.EXTRA_KEEP, Boolean.TRUE.equals(call.getBoolean("keep", false)));
         startActivityForResult(call, i, "loginResult");
+    }
+
+    /** Reconnexion automatique avec les identifiants gardés (voir Renewer) : { url } -> { url } (moodlemobile://…). */
+    @PluginMethod
+    public void renew(PluginCall call) {
+        String url = call.getString("url");
+        if (url == null || !url.startsWith(BuildConfig.ECAMPUS_URL + "/admin/tool/mobile/launch.php?")) {
+            call.reject("Adresse de connexion refusée.", "site");
+            return;
+        }
+        Activity a = getActivity();
+        a.runOnUiThread(() -> Renewer.start(a, url, new Renewer.Done() {
+            @Override
+            public void ok(String back) {
+                JSObject r = new JSObject();
+                r.put("url", back);
+                call.resolve(r);
+            }
+
+            @Override
+            public void fail(String code) {
+                call.reject("Reconnexion automatique impossible.", code);
+            }
+        }));
+    }
+
+    /** État des identifiants gardés : { stored, blocked, user }. Le mot de passe ne sort jamais du natif. */
+    @PluginMethod
+    public void credentials(PluginCall call) {
+        pool.execute(() -> {
+            JSObject r = new JSObject();
+            boolean stored = Credentials.stored(getContext());
+            r.put("stored", stored);
+            r.put("blocked", stored && Credentials.blocked(getContext()));
+            r.put("user", stored ? Credentials.user(getContext()) : null);
+            call.resolve(r);
+        });
+    }
+
+    @PluginMethod
+    public void forgetCredentials(PluginCall call) {
+        Credentials.clear(getContext());
+        Scodoc.forget();
+        call.resolve();
+    }
+
+    /** Bulletin ScoDoc, notes seules : -> { semestres: [{ id, semestre, releve }] }. Codes d'échec : voir Scodoc.fetch. */
+    @PluginMethod
+    public void scodoc(PluginCall call) {
+        pool.execute(() -> {
+            try {
+                JSObject r = new JSObject();
+                r.put("semestres", Scodoc.fetch(getContext()));
+                call.resolve(r);
+            } catch (Scodoc.Failure f) {
+                call.reject("Bulletin indisponible.", f.code);
+            }
+        });
     }
 
     @ActivityCallback

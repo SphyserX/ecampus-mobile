@@ -27,13 +27,20 @@ const mockFetch = (url, init = {}) => new Promise((resolve, reject) => {
   init.signal?.addEventListener('abort', () => reject(init.signal.reason));
   mock.handle(new Request(url, { ...init, signal: undefined })).then(resolve, reject);
 });
-async function fakeWebView(launch) {
-  let url = launch, cookie = '';
+// `capture` reçoit les identifiants tapés (case « Garder mes identifiants ») ; `creds` rejoue des identifiants gardés.
+// Un formulaire du CAS qui revient après l'envoi est un refus : la connexion s'arrête là.
+async function fakeWebView(launch, { capture = null, creds = null } = {}) {
+  let url = launch, cookie = '', sent = false;
   for (let i = 0; i < 20; i++) {
     let res = await mockFetch(url, { headers: { cookie }, redirect: 'manual' });
     const set = res.headers.get('set-cookie'); if (set) cookie = set.split(';')[0];
     if (new URL(url).pathname === '/cas/login' && res.status === 200) {
-      res = await mockFetch(url, { method: 'POST', body: new URLSearchParams({ username: 'etudiant', password: 'mot-de-passe-fictif', execution: 'e1s1', _eventId: 'submit' }), headers: { 'content-type': 'application/x-www-form-urlencoded', cookie }, redirect: 'manual' });
+      if (sent) return null;
+      sent = true;
+      const user = creds?.user ?? 'etudiant', password = creds?.password ?? 'mot-de-passe-fictif';
+      capture?.({ user, password, host: new URL(url).host });
+      res = await mockFetch(url, { method: 'POST', body: new URLSearchParams({ username: user, password, execution: 'e1s1', _eventId: 'submit' }), headers: { 'content-type': 'application/x-www-form-urlencoded', cookie }, redirect: 'manual' });
+      if (res.status === 200) return null;
     }
     const loc = res.headers.get('location');
     if (loc?.startsWith('moodlemobile://')) return loc;
@@ -55,7 +62,7 @@ async function fakeWebView(launch) {
 beforeEach(async () => {
   mock = mockMoodle();
   root = await mkdtemp(join(tmpdir(), 'ecampus-files-'));
-  initRuntime({ env: { ECAMPUS_URL: SITE, PAUSE_MS: 0, ALLOW_HTTP_ICAL: '1' }, db: createDb(nodeDriver()), net: nodeNet({ fetchImpl: mockFetch, login: fakeWebView, root }), calls: 0 });
+  initRuntime({ env: { ECAMPUS_URL: SITE, PAUSE_MS: 0, ALLOW_HTTP_ICAL: '1' }, db: createDb(nodeDriver()), net: nodeNet({ fetchImpl: mockFetch, login: fakeWebView, root, scodocBase: `${SITE}/scodoc` }), calls: 0 });
   await ensureSchema(rt.db);
   api = createApi();
 });
@@ -67,7 +74,7 @@ test('migration 4 : tables web retirées, données gardées', async () => {
   for (const m of MIGRATIONS.filter((x) => x.version <= 3)) for (const q of m.up) await db.exec(q);
   await db.run("INSERT INTO meta (key, value) VALUES ('schema_version', '3')");
   await db.run("INSERT INTO course_alias (course_id, alias) VALUES (7, 'Réseaux')");
-  await ensureSchema(db);
+  await ensureSchema(db, MIGRATIONS.filter((x) => x.version <= 4));
   const tables = (await db.all("SELECT name FROM sqlite_master WHERE type = 'table'")).map((r) => r.name);
   for (const t of ['push_subs', 'scodoc', 'grades']) assert.ok(!tables.includes(t), t);
   assert.equal((await db.get('SELECT alias FROM course_alias WHERE course_id = 7')).alias, 'Réseaux');
@@ -683,4 +690,99 @@ test('audit : le Markdown des notes perso (fichier importé compris) ne produit 
     assert.doesNotMatch(out, /<(script|img|svg|iframe|object|form|meta|base|link|math|details|b)\b/i, `${p} -> ${out}`);
     assert.doesNotMatch(out, /\son\w+=|href="(?!https?:\/\/)/i, `${p} -> ${out}`);
   }
+});
+
+// ---- Notes ScoDoc et identifiants gardés ----
+const send = (path, payload, method = 'POST') => api.fetch(new Request(`http://app${path}`, { method, headers: { 'content-type': 'application/json' }, body: payload == null ? undefined : JSON.stringify(payload) }));
+
+test('migration 5 : table du bulletin recréée, données gardées', async () => {
+  const db = createDb(nodeDriver());
+  for (const q of SCHEMA) await db.exec(q);
+  for (const m of MIGRATIONS.filter((x) => x.version <= 4)) for (const q of m.up) await db.exec(q);
+  await db.run("INSERT INTO meta (key, value) VALUES ('schema_version', '4')");
+  await db.run("INSERT INTO course_alias (course_id, alias) VALUES (7, 'Réseaux')");
+  await ensureSchema(db);
+  const tables = (await db.all("SELECT name FROM sqlite_master WHERE type = 'table'")).map((r) => r.name);
+  assert.ok(tables.includes('scodoc'));
+  assert.equal((await db.get("SELECT value FROM meta WHERE key = 'schema_version'")).value, '5');
+  assert.equal((await db.get('SELECT alias FROM course_alias WHERE course_id = 7')).alias, 'Réseaux');
+});
+
+test('notes : connexion sans garder les identifiants, pas de bulletin ni de mot de passe gardé', async () => {
+  assert.equal((await send('/api/token/login', {})).status, 200);
+  await startSync('test');
+  const g = await get('/api/grades');
+  assert.equal(g.status.configured, false);
+  assert.equal(g.bulletin, null);
+  assert.equal((await get('/api/overview')).setup.creds.stored, false);
+});
+
+test('notes : identifiants gardés à la connexion, bulletin rangé sans état civil, lisible hors ligne', async () => {
+  assert.equal((await send('/api/token/login', { keep: true })).status, 200);
+  const ov = await get('/api/overview');
+  assert.deepEqual(ov.setup.creds, { stored: true, blocked: false, user: 'etudiant' });
+  assert.equal(ov.setup.notes, true);
+  await startSync('test');
+  const raw = (await rt.db.all('SELECT json FROM scodoc')).map((r) => r.json).join();
+  assert.ok(!raw.includes('FICTIF-NOM') && !raw.includes('INE-FICTIF'), 'état civil retiré');
+  rt.net.net.connected = false;
+  const g = await get('/api/grades');
+  assert.equal(g.status.configured, true);
+  assert.equal(g.status.error, null);
+  assert.equal(g.bulletin.moyenne, 13.5);
+  const m = g.bulletin.modules.find((x) => x.raw === 'R101');
+  assert.equal(m.evaluations[0].note, 14);
+  assert.equal(m.moyenne, 14);
+  assert.equal(m.computed, true);
+  assert.deepEqual(g.semesters.map((x) => x.id), ['101']);
+});
+
+test('notes : mot de passe changé, refus signalé et plus aucun envoi', async () => {
+  await send('/api/token/login', { keep: true });
+  rt.net.setCredentials({ user: 'etudiant', password: 'ancien-mot-de-passe', host: new URL(SITE).host });
+  await startSync('test');
+  const g = await get('/api/grades');
+  assert.match(g.status.error, /refusé/);
+  assert.equal((await get('/api/overview')).setup.notes, false, 'aucun bulletin lu : onglet caché');
+  assert.equal(g.status.blocked, true);
+  assert.equal((await send('/api/grades/sync')).status, 502);
+});
+
+test('notes : oublier les identifiants efface le bulletin, la connexion eCampus reste', async () => {
+  await send('/api/token/login', { keep: true });
+  await startSync('test');
+  assert.ok((await get('/api/grades')).bulletin);
+  assert.equal((await send('/api/credentials', null, 'DELETE')).status, 200);
+  const g = await get('/api/grades');
+  assert.equal(g.status.configured, false);
+  assert.equal(g.bulletin, null);
+  assert.equal((await get('/api/overview')).setup.tokenSet, true);
+});
+
+test('token expiré avec identifiants gardés : reconnexion automatique, synchro menée à bout', async () => {
+  await send('/api/token/login', { keep: true });
+  await startSync('test');
+  await mock.handle(new Request(`${SITE}/__rotate`));
+  await startSync('test');
+  assert.equal(await getMeta('sync_error'), '');
+  assert.ok(Number(await getMeta('sync_finished')) > 0);
+  assert.notEqual(await getMeta('token_alert'), '1');
+});
+
+test('token expiré, reconnexion automatique refusée : session expirée signalée, pas de nouvel essai', async () => {
+  await send('/api/token/login', { keep: true });
+  await startSync('test');
+  rt.net.setCredentials({ user: 'etudiant', password: 'ancien-mot-de-passe', host: new URL(SITE).host });
+  await mock.handle(new Request(`${SITE}/__rotate`));
+  await startSync('test');
+  assert.equal(await getMeta('sync_error'), 'invalidtoken');
+  assert.equal((await rt.net.credentials()).blocked, true);
+});
+
+test('déconnexion : identifiants gardés et bulletin effacés', async () => {
+  await send('/api/token/login', { keep: true });
+  await startSync('test');
+  await send('/api/auth/logout');
+  assert.equal((await rt.net.credentials()).stored, false);
+  assert.equal((await rt.db.all('SELECT * FROM scodoc')).length, 0);
 });

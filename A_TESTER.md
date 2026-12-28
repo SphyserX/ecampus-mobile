@@ -104,6 +104,21 @@ Testé sur émulateur (faux eCampus) et contre un vrai Moodle 4.5 de test, jamai
 - [ ] Emploi du temps fictif (tant que le tien est en panne) : Réglages → « Emploi du temps », colle
   `https://raw.githubusercontent.com/SphyserX/ecampus-mobile/main/mock/emploi-du-temps-fictif.ics`
 
+## Notes ScoDoc et reconnexion automatique
+- [ ] Réglages, Compte, « Identifiants » → « Activer » : la feuille de connexion s'ouvre case « Garder mes identifiants » cochée
+- [ ] Connexion sur la vraie page : Réglages affiche « Gardés, chiffrés · ton identifiant », l'onglet **Notes** apparaît
+- [ ] Onglet Notes : moyenne générale, compétences, ressources et SAÉ comme sur le site des bulletins ; une ressource se déplie
+- [ ] Si une erreur « a changé d'adresse » s'affiche : le CAS du site des bulletins n'est pas celui d'eCampus, à me signaler
+- [ ] Tirer vers le bas sur Notes : « Lecture du bulletin… », puis à jour
+- [ ] Mode avion : le bulletin reste lisible
+- [ ] Appli fermée, une nouvelle note publiée : alerte « Nouvelle note » (avec la synchro appli fermée activée)
+- [ ] Le jour où le jeton expire : pas de bandeau « session expirée », la synchro se fait seule
+- [ ] Réglages → « Oublier » : onglet Notes retiré, la connexion eCampus reste
+- [ ] Ton thème (clair ou sombre forcé) n'est pas perdu après une reconnexion automatique
+
+## Grand écran
+- [ ] PC ou tablette paysage : la carte du devoir ouverte à droite ne propose plus « Voir ce devoir », seulement « Voir la liste »
+
 ## Installer
 L'APK est signé avec la même clé à chaque fois : il s'installe par-dessus l'ancien, sans rien perdre.
 Avec le câble et le tunnel : je l'installe moi-même. Sinon : release publique sur GitHub, ou « Mise à jour de l'appli »

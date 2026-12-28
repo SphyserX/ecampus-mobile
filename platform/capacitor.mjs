@@ -52,9 +52,15 @@ export const capacitorNet = {
   hasToken: async () => (await Native.hasToken()).value,
   setToken: (token, site) => Native.setToken({ token, site }),
   clearToken: () => Native.clearToken(),
-  async login(url) {
-    try { return (await Native.login({ url })).url; } catch (e) { if (e.code === 'cancelled') return null; throw e; }
+  async login(url, { keep = false } = {}) {
+    try { return (await Native.login({ url, keep })).url; } catch (e) { if (e.code === 'cancelled') return null; throw e; }
   },
+  // Identifiants gardés (natif, chiffrés) : reconnexion automatique, état, effacement. Le mot de passe ne sort jamais du natif.
+  async renew(url) { try { return (await Native.renew({ url })).url; } catch (e) { throw coded(e); } },
+  credentials: () => Native.credentials(),
+  forgetCredentials: () => Native.forgetCredentials(),
+  // Bulletin ScoDoc lu par le natif, notes seules : { semestres: [{ id, semestre, releve }] }.
+  async scodoc() { try { return await Native.scodoc(); } catch (e) { throw coded(e); } },
   async get(url, { timeoutMs }) {
     try { return await Native.get({ url, timeoutMs }); } catch (e) { throw Object.assign(new Error(e.code || 'network'), { code: e.code || 'network' }); }
   },

@@ -221,7 +221,8 @@ export function mockMoodle({ courses = 6, assignmentsPerCourse = 3, token = MOCK
       if (!scLogged) return Response.json({ redirect: 'login' });
       const q = url.searchParams.get('q');
       if (q === 'semestresEtudiant') return Response.json([{ formsemestre_id: 101, titre_num: 'Semestre 1 (fictif)', date_debut: '2026-09-01' }]);
-      return Response.json({ 'relevé': { publie: true, semestre: { numero: 1, annee_universitaire: '2026-2027', notes: { value: '13.50' } }, ues: {}, ressources: { R101: { titre: 'Cours fictif 1', moyenne: {}, evaluations: [{ id: 1, description: 'Contrôle', coef: '1', note: { value: '14.00' } }] } }, saes: {} } });
+      return Response.json({ 'relevé': { etudiant: { nom: 'FICTIF-NOM', code_ine: 'INE-FICTIF', date_naissance: '01/01/2000' }, publie: true, semestre: { numero: 1, annee_universitaire: '2026-2027', notes: { value: '13.50' }, etudiant_ine: 'INE-FICTIF' }, ues: {}, ressources: { R101: { titre: 'Cours fictif 1', moyenne: {}, evaluations: [{ id: 1, description: 'Contrôle', coef: '1', note: { value: '14.00' } },
+        ...(state.extraGrade ? [{ id: 2, description: 'Partiel fictif', coef: '2', note: { value: '9.00' } }] : [])] } }, saes: {} } });
     }
     // ---- Faux flux iCal de classe (DS, soutenance et TD à venir) ----
     if (url.pathname === '/cal/ical/G1-FICTIF/schedule.ics') {
@@ -268,6 +269,8 @@ export function mockMoodle({ courses = 6, assignmentsPerCourse = 3, token = MOCK
       state.fileTime += 1;
       return Response.json({ ok: true, big: state.big });
     }
+    // Note ajoutée au faux bulletin (alerte « Nouvelle note » du Worker) ; ?on=0 la retire.
+    if (url.pathname === '/__grade') { state.extraGrade = url.searchParams.get('on') !== '0'; return Response.json({ ok: true, extraGrade: state.extraGrade }); }
     if (url.pathname === '/__newassign') { state.extraAssign++; return Response.json({ ok: true }); }
     if (url.pathname === '/__touch') { state.fileTime += 3600; state.fileBody += ' (v2)'; return Response.json({ ok: true, fileTime: state.fileTime }); }
     if (url.pathname === '/__slow') { state.delay = Number(url.searchParams.get('ms')) || 0; return Response.json({ ok: true, delay: state.delay }); }

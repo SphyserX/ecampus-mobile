@@ -53,4 +53,5 @@ window.addEventListener('ecampus-sync', (e) => { loadOverview(); if (e.detail ==
 
 // État d'interface partagé : la feuille de réglages s'ouvre depuis n'importe quel écran.
 // calDay : jour à ouvrir dans l'agenda (depuis un DS de la liste « À rendre »).
-export const ui = $state({ sync: 0, settings: false, token: false, ical: false, rev: 0, calDay: null });
+// keep : case « Garder mes identifiants » de la connexion (cochée d'office quand on vient de « Activer les notes »).
+export const ui = $state({ sync: 0, settings: false, token: false, ical: false, rev: 0, calDay: null, keep: false });
