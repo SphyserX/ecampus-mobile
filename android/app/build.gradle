@@ -49,7 +49,7 @@ android {
     buildTypes {
         debug {
             // APK de test, installable à côté de l'appli réelle : faux eCampus (.test) par défaut, ou Moodle de test du
-            // homelab avec -PecampusTestSite=http://10.0.2.2:8789 (.moodle, installable à côté du premier).
+            // réseau local avec -PecampusTestSite=http://10.0.2.2:8789 (.moodle, installable à côté du premier).
             applicationIdSuffix reelDebug ? ".reel" : testSite == FAUX_ECAMPUS ? ".test" : ".moodle"
             // Seul site auquel le jeton peut être lié, et où la connexion peut commencer (contrôlé par le code natif).
             buildConfigField "String", "ECAMPUS_URL", reelDebug ? '"https://ecampus.paris-saclay.fr"' : "\"${testSite}\""

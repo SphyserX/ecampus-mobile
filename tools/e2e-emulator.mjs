@@ -483,7 +483,7 @@ const CASES = {
     check(`fichier gardé retéléchargé puis renvoyé avec le nouveau (${JSON.stringify(rec2)})`, /bien reçu/.test(ok) && JSON.stringify(rec2) === JSON.stringify([['Capture décran.pdf', 7], [long, 8]].sort()), `${ok} ${JSON.stringify(rec2)}`);
     p.close();
   },
-  // ---- Par l'interface, comme un humain : chaque méthode du pont natif déclenchée par un geste (tableau dans HANDOFF.md).
+  // ---- Par l'interface, comme un humain : chaque méthode du pont natif déclenchée par un geste.
   // login, setToken, hasToken, clearToken, ws : déconnexion puis connexion par les boutons et la page de connexion.
   async connexionui() {
     console.log('== Interface : déconnexion puis connexion par les boutons et la page du site');

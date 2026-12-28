@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Construit un APK. bash tools/build-apk.sh test   -> APK de test (faux eCampus 10.0.2.2:8788, non minifié, WebView inspectable)
-#                    bash tools/build-apk.sh moodle -> APK de test vers le Moodle de test du homelab (10.0.2.2:8789, paquet .moodle)
+#                    bash tools/build-apk.sh moodle -> APK de test vers le Moodle de test local (10.0.2.2:8789, paquet .moodle)
 #                    bash tools/build-apk.sh reel   -> APK réel (eCampus de Paris-Saclay), release minifiée
 #                    bash tools/build-apk.sh reeltest -> vrai eCampus et vrai ScoDoc, mais APK de debug inspectable (paquet .reel)
 # Les deux sont signés avec la même clé (~/.android-keys/ecampus-mobile). Rend le chemin de l'APK.

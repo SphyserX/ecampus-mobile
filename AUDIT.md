@@ -22,6 +22,19 @@ Rejouable : `node tools/e2e-emulator.mjs audit` (WebView et pont natif) et `npm 
 | Mise à jour : manifeste ou APK falsifiés (empreinte fausse, version annoncée différente, APK signé par une autre clé, adresse fournie par un script) | Refusés avant l'installateur : empreinte SHA-256, nom de paquet, version et certificats comparés à l'appli installée ; l'adresse est fixée à la construction. Android revérifie la clé et demande confirmation |
 | Mise à jour : retour à une version plus ancienne, double appel simultané, réponse énorme ou lente | Refusés (version strictement plus récente ; une installation à la fois ; manifeste limité à 64 Ko, APK à 200 Mo et à la taille annoncée ; 20 s pour le manifeste, 15 min pour l'APK) |
 
+## Identifiants gardés (0.8.0 et 0.8.1)
+
+Ajouté après l'audit offensif ci-dessus, qui n'a pas été rejoué sur cette partie ; relu et testé séparément.
+
+- Rien n'est lu ni gardé sans l'option « Garder mes identifiants », désactivée par défaut.
+- Avec l'option, le natif lit l'identifiant et le mot de passe à l'envoi du formulaire, et ne les enregistre que si la
+  connexion aboutit. Chiffrement AES-GCM, clé de l'Android Keystore distincte de celle du jeton. Le mot de passe n'est
+  jamais rendu à l'interface web.
+- Il n'est envoyé qu'en HTTPS, à l'hôte où il a été tapé ou au CAS du site des bulletins, fixé à la construction. Un refus
+  bloque tout nouvel envoi jusqu'à la prochaine connexion manuelle.
+- L'état civil du relevé ScoDoc (nom, INE, date de naissance) est retiré avant l'enregistrement.
+- « Oublier » et la déconnexion effacent les identifiants et le bulletin.
+
 ## Corrigé pendant l'audit
 
 1. Le code natif acceptait de lier le jeton à n'importe quel site, et d'ouvrir la page de connexion sur n'importe quelle
@@ -36,8 +49,10 @@ dépôt préparé aurait pu retirer d'eCampus un fichier ajouté ailleurs après
 
 ## Risques résiduels (choix assumés, à revoir si besoin)
 
-- **Base locale non chiffrée** (devoirs, contenus des cours, notes perso) : protégée par le bac à sable d'Android, mais
+- **Base locale non chiffrée** (devoirs, contenus des cours, bulletin, notes perso) : protégée par le bac à sable d'Android, mais
   lisible sur un téléphone rooté ou par une analyse du stockage. Option : chiffrement SQLCipher avec une clé du Keystore.
+- **Mot de passe gardé** (option) : il ouvre tout le compte universitaire. Le Keystore empêche de lire une copie du
+  stockage, mais un téléphone rooté ou compromis peut le faire déchiffrer par l'appli.
 - **Fichiers téléchargés et exports de notes** : en clair, dans le dossier privé de l'appli ou là où l'utilisateur
   enregistre l'export.
 - **Page de connexion** : c'est la vraie page de l'université dans une WebView. La protection contre l'hameçonnage repose
@@ -46,7 +61,8 @@ dépôt préparé aurait pu retirer d'eCampus un fichier ajouté ailleurs après
 - **Mise à jour** : quiconque obtient la clé de signature peut publier une mise à jour acceptée. Elle reste hors du dépôt
   (`~/.android-keys/ecampus-mobile/`). Un compte GitHub compromis seul ne peut que bloquer les mises à jour. La recherche
   quotidienne révèle l'adresse IP du téléphone à GitHub.
-- **Non testé sur le vrai eCampus** : le dépôt (jamais fait sans accord explicite) et l'expiration réelle du jeton.
+- **Non testé sur le vrai eCampus** : le dépôt. La reconnexion automatique y a été essayée, sans attendre une vraie
+  expiration du jeton.
 
 ## Chasse aux bugs (versions 0.7.2 et 0.7.3)
 
@@ -57,12 +73,12 @@ test qui passe.
 
 ### Moyens mis en place
 
-- **Moodle 4.5 de test** (homelab, données fictives) : `node tools/real-moodle.mjs` fait tourner le cœur de l'appli contre
+- **Moodle 4.5 de test** (serveur local, données fictives) : `node tools/real-moodle.mjs` fait tourner le cœur de l'appli contre
   lui, et les mêmes sondes contre le faux eCampus ; toute différence est un bug du faux ou de l'appli. APK de test dédié
   (`bash tools/build-apk.sh moodle`, paquet `.moodle`) ; l'APK réel reste verrouillé sur ecampus.paris-saclay.fr.
 - **Tests par la vraie interface** (`tools/e2e-emulator.mjs`) : appuis dans la WebView, sélecteur de fichiers Android
   (DocumentsUI) sur des fichiers aux noms piégés, feuille de confirmation, installateur Android, enregistrement et
-  ouverture de documents. Chaque méthode du pont natif est déclenchée par un geste (tableau dans le suivi du projet).
+  ouverture de documents. Chaque méthode du pont natif est déclenchée par un geste.
 - **Cas de vie réelle** sur émulateur : appli tuée pendant un téléchargement, stockage presque plein, réseau coupé
   pendant un envoi, jeton expiré pendant un dépôt, deux dépôts préparés, fichier de 120 Mo, rotation, tablette,
   changement de fuseau horaire, arrêt forcé puis réouverture sans réseau.
